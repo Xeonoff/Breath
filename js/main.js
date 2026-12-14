@@ -1,0 +1,278 @@
+import { MouseLook } from "./core/look.js";
+import { collection } from "./core/collection.js";
+import { switchLights } from "./core/collection.js";
+import { illuminated } from "./core/light.js";
+import { key, events, options, reset, dt, clamp } from "./core/base.js";
+import {
+  startAudio,
+  play,
+  quiet,
+  pauseSound,
+  audioStatus,
+} from "./core/audio.js";
+import { inhale, exhale } from "./entities/player.js";
+import { fresh, act, step, level, target } from "./core/game.js";
+import { save, restore } from "./world/grid.js";
+import { render, resize, renderer } from "./render/view.js";
+import { build, updateWorld } from "./render/world.js";
+import { drawHUD, bagKey } from "./ui/hud.js";
+import { setupLights, visuals, capture } from "./render/loot.js";
+import { toss } from "./entities/loot.js";
+import { animate } from "./render/beasts.js";
+import { menu, muteVisible } from "./ui/menu.js";
+const api = {
+  begin,
+  resume,
+  home() {
+    state = "menu";
+    api.paused = false;
+    pauseSound(true);
+    menu("menu", api, g);
+  },
+};
+let g,
+  state = "menu",
+  world,
+  last = 0,
+  acc = 0,
+  pressed = {},
+  frames = 0,
+  fps = 60,
+  since = 0,
+  adaptive = 1;
+const panel = document.querySelector("#screen"),
+  hud = document.querySelector("#hud");
+const look = new MouseLook();
+async function lock() {
+  const canvas = renderer.domElement;
+  if (state !== "play" || document.pointerLockElement === canvas) return;
+  look.reset();
+  try {
+    try {
+      await canvas.requestPointerLock({ unadjustedMovement: true });
+    } catch (error) {
+      if (error.name !== "NotSupportedError") throw error;
+      if (state === "play") await canvas.requestPointerLock();
+    }
+  } catch {
+    if (state === "play") {
+      g.notice = "Щёлкните по сцене для захвата мыши";
+      g.until = g.t + 6;
+    }
+  }
+}
+function begin(seed, load = false, practice = false) {
+  startAudio();
+  events.length = 0;
+  acc = 0;
+  adaptive = 1;
+  since = performance.now();
+  frames = 0;
+  resize(options.quality, 1);
+  g = load ? restore() : fresh(seed, practice);
+
+  resume();
+}
+function resume() {
+  api.paused = false;
+  renderer.domElement.style.opacity = g.t < 1.5 ? 0 : 1;
+  muteVisible(false);
+  reset();
+  pressed = {};
+  state = "play";
+  since = performance.now();
+  frames = 0;
+  panel.hidden = true;
+  panel.replaceChildren();
+  pauseSound(false);
+  lock();
+}
+function finish() {
+  state = g.end;
+  reset();
+  document.exitPointerLock();
+  localStorage.removeItem("inhale");
+  hud.hidden = true;
+  play(g, {
+    ...g.p,
+    channel: "sound",
+    mat: g.won ? "alarm" : "end",
+    loud: 100,
+  });
+  setTimeout(() => {
+    if (state === "death" || state === "win") pauseSound(true);
+  }, 1350);
+  menu(state, api, g);
+}
+function pause() {
+  if (state !== "play") return;
+  save(g);
+  state = "pause";
+  reset();
+  document.exitPointerLock();
+  pauseSound(true);
+  api.paused = true;
+  menu("pause", api, g);
+}
+addEventListener("pagehide", () => {
+  if (state === "play") save(g);
+});
+document.onvisibilitychange = () => {
+  if (document.hidden) pause();
+};
+document.onpointerlockchange = () => {
+  look.reset();
+  if (!document.pointerLockElement) pause();
+};
+renderer.domElement.onclick = lock;
+onmousemove = (e) => {
+  if (state === "play" && document.pointerLockElement === renderer.domElement)
+    look.move(e.movementX, e.movementY, options.sensitivity);
+};
+onkeydown = (e) => {
+  let k = e.code;
+  if (state !== "play") {
+    if (k === "Escape" && panel.classList.contains("pause")) resume();
+    else if (k === "Enter" && e.target.tagName !== "BUTTON")
+      panel.querySelector(".primary")?.click();
+    return;
+  }
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k === "KeyM") document.querySelector("#mute").click();
+  if (g.practice && k === "KeyB") {
+    switchLights(g);
+    return;
+  }
+  if (bagKey(g, k)) return;
+  key[k] = true;
+  pressed[k] = g.t;
+  if (!g.practice && k === "Slash" && location.search.includes("qa")) {
+    g.command = "/";
+    return;
+  }
+  if (g.command) {
+    if (k === "Enter") {
+      if (g.command === "/roof") level(g, g.roof);
+      g.command = null;
+    } else g.command += k.slice(-1).toLowerCase();
+    return;
+  }
+  if (k === "KeyG") toss(g);
+  if (k === "KeyE" && target(g)?.type === "beacon") g.holding = g.t;
+  let phone = g.p.bag.find((a) => a.id === 8 && a.on);
+  if (phone && k === "KeyR") phone.record = true;
+  if (phone && k === "KeyT") phone.replay = g.t + 8;
+  if (k === "Space") inhale(g);
+  if (k === "Escape") pause();
+  if (!g.action && k.startsWith("Digit") && +k.at(-1) <= 4 && +k.at(-1) > 0)
+    g.p.slot = +k.at(-1) - 1;
+};
+onkeyup = (e) => {
+  let k = e.code;
+  if (k === "Space" && state === "play") exhale(g);
+  key[k] = false;
+  if (k === "KeyE" && g) g.holding = null;
+  if (state === "play" && pressed[k] != null && ["KeyE", "KeyF"].includes(k))
+    act(
+      g,
+      g.t - pressed[k] > 0.6 && !(k === "KeyE" && target(g)?.type === "beacon"),
+      k === "KeyF",
+    );
+  delete pressed[k];
+};
+function frame(ms) {
+  requestAnimationFrame(frame);
+  let elapsed = Math.min(0.25, (ms - last) * 0.001);
+  last = ms;
+  if (state !== "play") return;
+  if (!g.p.cover || g.p.cover.phase === "inside") look.apply(g.p);
+  else look.reset();
+  acc += elapsed;
+  while (acc >= dt) {
+    acc -= dt;
+    step(g);
+    if (g.holding != null) {
+      if (!key.KeyE || target(g)?.type !== "beacon") g.holding = null;
+      else if (g.t - g.holding >= 5) {
+        act(g, true);
+        delete pressed.KeyE;
+        g.holding = null;
+      }
+    }
+    quiet(g.p);
+    for (let e of events) {
+      play(g, e);
+      if (e.kind && e.loud > 12)
+        for (let a of g.p.bag)
+          if (a.record) {
+            a.clip = e;
+            a.record = false;
+          }
+    }
+    events.length = 0;
+  }
+  if (world !== g.w) {
+    world = g.w;
+    build(g);
+    setupLights();
+  }
+  g.p.lit = illuminated(g);
+  g.p.hasLight = g.p.lit || illuminated(g, true);
+  if (g.p.hasLight) g.p.darkSince = g.t;
+  updateWorld(g);
+  visuals(g);
+  animate(g);
+  g.p.flash = g.shutter || g.won;
+  render(g.p, g.t, options);
+  capture(g);
+  if (g.end) {
+    finish();
+    return;
+  }
+  renderer.domElement.style.opacity = clamp((g.t - 1.45) * 2);
+
+  drawHUD(g);
+  frames++;
+  if (ms - since > 2400) {
+    fps = (frames * 1000) / (ms - since);
+    frames = 0;
+    since = ms;
+    if (fps < 50 && adaptive > 0.58) {
+      adaptive -= 0.15;
+      resize(options.quality, adaptive);
+    }
+  }
+}
+collection();
+menu("menu", api);
+if (new URLSearchParams(location.search).has("qa"))
+  window.qa = {
+    get g() {
+      return g;
+    },
+    audioStatus,
+    get fps() {
+      return fps;
+    },
+    get state() {
+      return state;
+    },
+    get memory() {
+      return renderer.info.memory;
+    },
+    advance(n) {
+      for (let i = 0; i < n && !g.end; i++) {
+        step(g);
+        events.length = 0;
+      }
+    },
+    step,
+    act,
+    level,
+    begin,
+    target,
+    save,
+    restore,
+  };
+requestAnimationFrame(frame);

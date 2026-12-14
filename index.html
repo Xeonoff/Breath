@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>ВДОХ • Комбинат №9</title
+  ><link rel="icon" href="data:," /><link
+    rel="stylesheet"
+    href="css/style.css"
+  />
+  <link rel="stylesheet" href="css/menu.css" />
+  <body>
+    <div id="hud" hidden></div>
+    <div id="screen"></div>
+    <script>
+      const cdn = "https://cdn.jsdelivr.net/npm/three@0.160.0/",
+        remote = location.search.includes("cdn");
+      let map = document.createElement("script");
+      map.type = "importmap";
+      map.textContent = JSON.stringify({
+        imports: {
+          three: remote
+            ? cdn + "build/three.module.js"
+            : "./vendor/three.module.min.js",
+          "three/addons/": remote ? cdn + "examples/jsm/" : "./vendor/",
+        },
+      });
+      document.head.append(map);
+    </script>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

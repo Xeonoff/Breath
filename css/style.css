@@ -1,0 +1,190 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: black;
+  color: #e8e2d6;
+  font:
+    16px Consolas,
+    monospace;
+  overflow: hidden;
+}
+body > canvas,
+#screen,
+#hud {
+  position: fixed;
+  inset: 0;
+}
+body > canvas {
+  z-index: -1;
+}
+#hud {
+  padding: 4vh 4vw;
+  color: #ff9e2c;
+  text-shadow:
+    1px 0 #ff3d81,
+    -1px 0 #59c2ff;
+  pointer-events: none;
+}
+.osd {
+  display: flex;
+  gap: 1.5em;
+}
+.osd strong {
+  color: #ff3d81;
+}
+#floor {
+  margin-top: 0.6em;
+  color: #e8e2d6;
+}
+#aim,
+#prompt,
+#subtitle {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  top: 50%;
+}
+#aim {
+  font-size: 26px;
+}
+#prompt {
+  top: 60%;
+  color: white;
+}
+#subtitle {
+  top: 77%;
+  color: #59c2ff;
+}
+#vitals,
+#slots {
+  position: absolute;
+  bottom: 5%;
+  color: #39ff88;
+}
+#slots {
+  right: 4%;
+  display: flex;
+  gap: 5px;
+  color: #c7c6bb;
+  font-size: 14px;
+  text-shadow: none;
+}
+#slots span,
+.grid div {
+  padding: 10px;
+  background: #101818bc;
+  border: 1px solid #414441;
+}
+.selected {
+  color: #ff9e2c;
+  border-color: #ff9e2c !important;
+}
+#overlay {
+  position: absolute;
+  inset: 0;
+  background: #030608c9;
+  display: grid;
+  place-items: center;
+  text-shadow: none;
+}
+section,
+article {
+  padding: 32px;
+  background: #101415;
+  color: #e8e2d6;
+  line-height: 1.6;
+}
+article {
+  background: #d7c8a9;
+  color: #391f16;
+  max-width: 80vw;
+  width: 600px;
+  transform: rotate(-2deg);
+  box-shadow: 0 0 90px #000 inset;
+}
+article p {
+  font: bold 24px "Courier New";
+}
+article img {
+  width: 100%;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.grid div {
+  padding: 5px;
+}
+section p {
+  color: #ff9e2c;
+}
+[hidden] {
+  display: none !important;
+}
+.dossier {
+  background: #d6c6a0;
+  color: #31231c;
+  width: min(680px, 86vw);
+  padding: clamp(22px, 5vh, 56px);
+  box-shadow: 0 0 47px #5f3b1a80 inset;
+  max-height: 95vh;
+  overflow: auto;
+}
+.dossier h1 {
+  font: 900 clamp(30px, 6vh, 56px) Arial;
+  margin: 0;
+}
+.dossier p {
+  font: 600 clamp(15px, 2.85vh, 22px)/1.38 "Courier New";
+}
+.dossier div {
+  border-left: 4px solid #832f18;
+  padding-left: 16px;
+  margin: 1em 0;
+}
+.dossier b {
+  color: #82341f;
+}
+#hud.quiet {
+  color: #ede6d3;
+  text-shadow:
+    0 1px 5px #000,
+    0 0 12px #000;
+  font-size: 13px;
+  letter-spacing: 0.075em;
+}
+.quiet .osd,
+.quiet #slots,
+.quiet #vitals canvas {
+  display: none;
+}
+.quiet #vitals {
+  opacity: 0;
+  color: #cfbca5;
+  transition: opacity 0.55s;
+}
+.quiet #vitals.critical {
+  opacity: 0.83;
+}
+.quiet #aim {
+  font-size: 18px;
+  color: #fff9;
+  transition: opacity 0.15s;
+}
+.quiet #aim.ready {
+  font-size: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #f5e6ccbf;
+}
+.quiet #prompt {
+  top: 56%;
+  color: #eee5cfcb;
+}
+.quiet #subtitle {
+  color: #d1d1c9;
+}

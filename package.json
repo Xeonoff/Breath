@@ -1,0 +1,9 @@
+{
+  "name": "inhale-09",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "^1.56.0",
+    "prettier": "^3.6.0"
+  }
+}
