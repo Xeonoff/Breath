@@ -1,3 +1,5 @@
+import { launch, fall } from "./fall.js";
+import { shape, surfaceY } from "../data/shapes.js";
 import { illuminated } from "../core/light.js";
 import { remember } from "../core/collection.js";
 import { catalog, lights, lore } from "../data/items.js";
@@ -37,6 +39,7 @@ export function take(g, a, slow) {
       g.until = g.t + 1.35;
     } else g.until = 0;
     delete a.spin;
+    delete a.attitude;
   }
   g.w.items.splice(g.w.items.indexOf(a), 1);
 }
@@ -55,15 +58,9 @@ export function toss(g, drop = false) {
   let d = dir(p);
   remove(p, a);
   if ([19, 31].includes(a.id)) a.on = false;
-  Object.assign(a, pos(p), { y: drop ? 0.012 : p.eyeHeight - 0.23 });
+  Object.assign(a, pos(p), { y: drop ? surfaceY(g.w, p) : p.eyeHeight - 0.23 });
   if (!drop) {
-    const speed = 5.8 * Math.cos(p.pitch);
-    a.flight = {
-      vx: d.x * speed + (p.vx || 0),
-      vz: d.z * speed + (p.vz || 0),
-      vy: 1.55 + Math.sin(p.pitch) * 5.8,
-      omega: a.metal ? 10 : 7,
-    };
+    launch(a, p, d);
     emit(g, p, "air", 10, "Бросок");
   }
   g.w.items.push(a);
@@ -424,62 +421,17 @@ export function lootStep(g) {
     }
   }
 }
-// Fixed step, separate normal and tangential impulses so glancing blows slide.
 function integrateThrow(g, a) {
-  const w = g.w,
+  const id = a.id,
     f = a.flight,
-    id = a.id;
-  if (f.vx == null) Object.assign(f, { vx: f.x * 6, vz: f.z * 6, omega: 7 });
-  const soft = [15, 17, 19, 23, 24, 36].includes(id);
-  const restitution = soft ? 0.08 : a.metal ? 0.29 : 0.22;
-  const radius = id === 27 ? 0.12 : 0.065;
-  let impact = 0;
-  f.vy -= 9.81 * dt;
-  a.y += f.vy * dt;
-  const ceiling = w.grid[w.index(a)] === 2 ? 1.04 : 3.24;
-  if (a.y + radius > ceiling) {
-    a.y = ceiling - radius;
-    impact = Math.abs(f.vy);
-    f.vy = -Math.abs(f.vy) * restitution;
-  }
-  for (let axis of ["x", "z"]) {
-    const v = "v" + axis,
-      next = a[axis] + f[v] * dt;
-    const edge = next + Math.sign(f[v]) * radius;
-    if (
-      w.block(
-        axis === "x" ? edge : a.x,
-        axis === "z" ? edge : a.z,
-        a.y < 0.95,
-        a.y - 0.001,
-      )
-    ) {
-      impact = Math.max(impact, Math.abs(f[v]));
-      f[v] *= -restitution;
-      f.omega *= -0.67;
-    } else a[axis] = next;
-  }
-  const floor = w.support(a.x, a.z) + radius;
-  a.spin = (a.spin || 0) + dt * f.omega;
-  if (a.y <= floor) {
-    a.y = floor;
-    impact = Math.max(impact, -f.vy);
-    f.vy = -f.vy * restitution;
-    const drag = soft ? 0.21 : 0.56;
-    f.vx *= drag;
-    f.vz *= drag;
-    f.omega *= drag;
-    if (f.vy < 0.52) f.vy = 0;
-    if (!f.vy && Math.hypot(f.vx, f.vz) < 0.22) {
-      delete a.flight;
-      a.spin = (Math.sign(a.spin || 1) * Math.PI) / 2;
-      if (id === 33) a.on = true;
-    }
-  }
-  if (impact < 0.8) return;
+    impact = fall(g.w, a);
+  if (!a.flight && id === 33) a.on = true;
+  if (impact < 0.8 || g.t < (f.nextSound || 0)) return;
+  f.nextSound = g.t + 0.065;
+  const soft = shape(a).bounce < 0.1;
   const loud = Math.round(
     (id === 16 ? 75 : id === 34 ? 60 : a.metal ? 68 : soft ? 24 : 43) *
-      clamp(impact / 5, 0.12, 1.18),
+      clamp((impact / 5) * (shape(a).mass / 0.17) ** 0.16, 0.12, 1.18),
   );
   emit(g, a, id === 16 ? "glass" : catalog[id].mat, loud, "Удар");
   emit(g, a, "stone", loud, "", "vibration");

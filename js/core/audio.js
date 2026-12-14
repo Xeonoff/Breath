@@ -41,7 +41,9 @@ export function pauseSound(stop) {
 }
 export function startAudio() {
   ctx?.close();
-  ctx = new AudioContext();
+  const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!Context) return;
+  ctx = new Context();
   bank.clear();
   previous.clear();
   master = ctx.createGain();

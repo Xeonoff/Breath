@@ -185,7 +185,7 @@ export function attach(w) {
     solids.push([a.x, a.z, 0.38, 0.53, a.table ? 0.89 : 2.2]);
   if (w.bench) {
     let a = w.point(w.start);
-    solids.push([a.x + 0.73, a.z - 2, 0.28, 1.4, 0.78]);
+    solids.push([a.x + 0.73, a.z - 2, 0.29, 1.41, 0.784]);
   }
   if (!w.top && !w.benches) {
     const { x, z } = w.point(w.start);

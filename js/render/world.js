@@ -48,19 +48,20 @@ function patina() {
   return map;
 }
 let texture = patina();
-export function material(c) {
+export function material(c, metal = false) {
   if (typeof c === "object") return c;
-  if (!materials.has(c))
+  const key = metal ? ~c : c;
+  if (!materials.has(key))
     materials.set(
-      c,
+      key,
       new T.MeshStandardMaterial({
         color: c,
         map: texture,
-        roughness: 0.8,
-        metalness: 0.12,
+        roughness: metal ? 0.38 : 0.8,
+        metalness: metal ? 0.55 : 0.12,
       }),
     );
-  const m = materials.get(c);
+  const m = materials.get(key);
   // Film response in the near field keeps fingertips and brushed metal readable.
   if (!m.userData.exposure) {
     m.userData.exposure = true;

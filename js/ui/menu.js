@@ -7,10 +7,15 @@ const panel = document.querySelector("#screen");
 let mute = document.createElement("button");
 mute.id = "mute";
 document.body.append(mute);
+const noAudio = !(globalThis.AudioContext || globalThis.webkitAudioContext);
 function sound() {
-  mute.innerHTML =
-    '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg> ЗВУК　' +
-    (options.mute ? "ВЫКЛ" : "ВКЛ");
+  if (noAudio) {
+    mute.disabled = true;
+    mute.textContent = "ЗВУК НЕДОСТУПЕН";
+  } else
+    mute.innerHTML =
+      '<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg> ЗВУК ' +
+      (options.mute ? "ВЫКЛ" : "ВКЛ");
   volume();
   document.body.classList.toggle("safe", options.safe);
   localStorage.setItem("vhs-settings", JSON.stringify(options));
@@ -154,7 +159,7 @@ export function menu(page, api, g) {
     main = '<div class="dialog"><h1>' + heading + "</h1>" + body + "</div>";
   }
   panel.className = "menu " + page;
-  panel.innerHTML = `<header><em></em> КОМБИНАТ №9 <span> / </span> ВИДЕОАРХИВ</header>${main}<footer><div><b>⚠</b> Мерцание и резкие звуки. Рекомендуются наушники.</div><div class="format"><b>VHS</b>　 PAL　 /　 SP　 ▮▮▮▮▮▮▮▮</div></footer>`;
+  panel.innerHTML = `<header><em></em> КОМБИНАТ №9 <span> / </span> ВИДЕОАРХИВ</header>${main}<footer><div><b>⚠︎</b> Мерцание и резкие звуки. Рекомендуются наушники.</div><div class="format"><b>VHS</b>　 PAL　 /　 SP　 ▮▮▮▮▮▮▮▮</div></footer>`;
   if (home) {
     title(panel.querySelector("#title"));
     tape(panel.querySelector("#tape"));

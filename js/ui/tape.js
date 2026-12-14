@@ -21,10 +21,19 @@ export function title(canvas) {
   let c = canvas.getContext("2d"),
     r = random(546),
     src = surface(1000, 370);
-  src.font = "1000 408px Arial";
-  src.scale(945 / src.measureText("ВДОХ").width, 1.09);
+  // Fixed outlines keep the worn title independent of synthetic font weights.
   src.fillStyle = "#ece6d8";
-  src.fillText("ВДОХ", -20, 280);
+  const logo = new Path2D(
+    [
+      "M8 5H136Q216 5 216 85Q216 133 178 149Q224 159 224 220Q224 307 138 307H8Z",
+      "M84 63V123H110Q142 123 142 92Q142 63 110 63Z M84 179V247H114Q147 247 147 213Q147 179 114 179Z",
+      "M232 243H252Q276 193 276 68V5H471V243H492V364H427V307H298V364H232Z M326 243H396V69H345Q345 195 326 243Z",
+      "M619 0Q734 0 734 157Q734 313 619 313Q504 313 504 157Q504 0 619 0Z",
+      "M619 64Q581 64 581 157Q581 249 619 249Q657 249 657 157Q657 64 619 64Z",
+      "M737 5H823L859 93L894 5H979L904 153L982 307H895L857 214L820 307H733L811 153Z",
+    ].join(" "),
+  );
+  src.fill(logo, "evenodd");
   wear(src, r, 37, 0.048);
   for (let i = 0; i < 1900; i++) {
     src.clearRect(r() * 1500, r() * 320, r() ** 4 * 25, 0.4 + r() * 1.5);
@@ -54,7 +63,14 @@ export function tape(canvas) {
     colors.forEach((v, i) => g.addColorStop(i / (colors.length - 1), v));
     return g;
   }
-  function type(str, x, y, size, color, font = "monospace") {
+  function type(
+    str,
+    x,
+    y,
+    size,
+    color,
+    font = 'Consolas, "Courier New", monospace',
+  ) {
     c.fillStyle = color;
     c.font = "bold " + size + "px " + font;
     c.fillText(str, x, y);

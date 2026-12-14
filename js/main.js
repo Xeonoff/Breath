@@ -90,7 +90,7 @@ function resume() {
 function finish() {
   state = g.end;
   reset();
-  document.exitPointerLock();
+  document.exitPointerLock?.();
   localStorage.removeItem("inhale");
   hud.hidden = true;
   play(g, {
@@ -109,7 +109,7 @@ function pause() {
   save(g);
   state = "pause";
   reset();
-  document.exitPointerLock();
+  document.exitPointerLock?.();
   pauseSound(true);
   api.paused = true;
   menu("pause", api, g);

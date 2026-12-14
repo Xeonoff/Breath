@@ -6,9 +6,9 @@
   /><title>ВДОХ • Комбинат №9</title
   ><link rel="icon" href="data:," /><link
     rel="stylesheet"
-    href="css/style.css"
+    href="css/style.css?v=0914"
   />
-  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/menu.css?v=0914" />
   <body>
     <div id="hud" hidden></div>
     <div id="screen"></div>
@@ -17,8 +17,27 @@
         remote = location.search.includes("cdn");
       let map = document.createElement("script");
       map.type = "importmap";
+      // Keep relative imports on the same release under /Breath/ and at the root.
+      const modules = {
+        "": "main",
+        core: "audio base collection foley game light look timbres",
+        data: "files items shapes",
+        entities: "cover fall loot monsters player",
+        render: "basement beasts loot models plant surfaces view world",
+        ui: "hud menu tape",
+        world: "grid",
+      };
+      const versions = {};
+      for (const [dir, names] of Object.entries(modules)) {
+        for (const name of names.split(" ")) {
+          const path = "./js/" + (dir ? dir + "/" : "") + name + ".js";
+          versions[path] = path + "?v=0914";
+        }
+      }
       map.textContent = JSON.stringify({
         imports: {
+          ...versions,
+          ...(remote ? { "./vendor/three.module.min.js": cdn + "build/three.module.js" } : {}),
           three: remote
             ? cdn + "build/three.module.js"
             : "./vendor/three.module.min.js",
@@ -27,6 +46,6 @@
       });
       document.head.append(map);
     </script>
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/main.js?v=0914"></script>
   </body>
 </html>

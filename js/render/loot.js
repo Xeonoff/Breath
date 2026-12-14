@@ -2,7 +2,7 @@ import * as T from "three";
 import { scene, camera, renderer } from "./view.js";
 import { part, group, label, clean, nodes } from "./world.js";
 import { dist, options } from "../core/base.js";
-import { lights, lore } from "../data/items.js";
+import { lights } from "../data/items.js";
 let pool = [],
   effects = [],
   hand,
@@ -40,118 +40,9 @@ function makeFlame() {
     }),
   );
 }
-function model(a, parent) {
-  let id = a.id,
-    o = group(parent),
-    c =
-      [
-        0xd25524, 0xb28a51, 0xffe3aa, 0x99ff9e, 0x262525, 0x796c36, 0xb13129,
-        0x983819, 0x22232b, 0x919595, 0xd89131, 0x493968,
-      ][id] || [0x985746, 0x75806a, 0x393a39, 0x919da1, 0xcc993e][id % 5];
-  if (id === 0) {
-    part(o, 0x5c3929, 0, 0.067, 0, 0.083, 0.133, 0.047);
-    for (let side of [-1, 1])
-      part(o, 0x93562a, side * 0.04, 0.066, 0, 0.022, 0.132, 0.047, "tube");
-    part(o, 0xbea87d, 0, 0.132, 0, 0.098, 0.01, 0.051);
-    part(o, 0x2d2824, 0.026, 0.157, 0, 0.038, 0.046, 0.041, "tube").rotation.x =
-      1.57;
-    part(o, 0x988977, 0.026, 0.157, 0, 0.019, 0.05, 0.019, "tube").rotation.x =
-      1.57;
-    part(o, 0x968776, -0.018, 0.159, 0, 0.054, 0.051, 0.045);
-    for (let x of [-0.033, -0.018, -0.003])
-      for (let y of [0.152, 0.169])
-        part(o, 0x151413, x, y, 0.023, 0.009, 0.004, 0.009, "tube").rotation.x =
-          1.57;
-    part(o, 0x3e3121, -0.018, 0.186, 0, 0.012, 0.016, 0.012, "tube");
-    part(
-      o,
-      0xceb578,
-      -0.048,
-      0.129,
-      0,
-      0.018,
-      0.053,
-      0.018,
-      "tube",
-    ).rotation.x = 1.57;
-    const lid = group(o);
-    lid.position.set(-0.048, 0.129, 0);
-    part(lid, 0x844f31, 0.047, 0.037, 0, 0.092, 0.07, 0.052);
-    part(lid, 0xbf9f67, 0.047, 0.004, 0, 0.093, 0.009, 0.053);
-    o.userData.lid = lid;
-  } else if (id === 37) {
-    let paper = label(
-      a.cassette ? "КАССЕТА 09" : "КОМБИНАТ №9",
-      "#962c1d",
-      "#dbcbab",
-    );
-    part(o, paper, 0, 0.02, 0, 0.34, 0.23, 0.014).rotation.x = -1.25;
-    if (a.cassette)
-      for (let x of [-0.08, 0.08])
-        part(o, 0x191916, x, 0.065, 0, 0.064, 0.02, 0.064, "tube");
-  } else if (
-    [
-      2, 3, 4, 5, 6, 10, 11, 12, 14, 16, 18, 20, 21, 22, 25, 26, 29, 30, 31, 32,
-      34, 35,
-    ].includes(id)
-  ) {
-    let r = id === 20 ? 0.13 : [3, 10, 12, 14, 18].includes(id) ? 0.054 : 0.15,
-      h = [22, 25, 30, 31, 32, 34].includes(id) ? 0.15 : 0.29;
-    part(
-      o,
-      id === 20 ? 0x629dab : c,
-      0,
-      h / 2,
-      0,
-      r,
-      h,
-      r,
-      id === 25 ? "ball" : "tube",
-    );
-    part(
-      o,
-      id === 20 ? 0x3154ac : 0x36332f,
-      0,
-      h + 0.016,
-      0,
-      r * 0.68,
-      0.036,
-      r * 0.68,
-      "tube",
-    );
-    part(o, 0xe9cca0, 0, h * 0.53, 0, r + 0.006, h * 0.27, r + 0.006, "tube");
-  } else {
-    let w = id === 0 ? 0.09 : id === 27 ? 0.05 : 0.21,
-      h = id === 27 ? 0.74 : id === 8 ? 0.32 : 0.16;
-    part(o, c, 0, h / 2, 0, w, h, id === 8 ? 0.026 : 0.107);
-    part(
-      o,
-      id === 8 ? 0x59c2ff : 0xdbcbaa,
-      0,
-      h * 0.81,
-      0,
-      w * 1.06,
-      h * 0.22,
-      0.113,
-    );
-    if (id === 13)
-      part(o, 0x232225, 0, 0.08, 0.09, 0.1, 0.08, 0.1, "tube").rotation.x =
-        1.57;
-  }
-  if (id === 27)
-    part(o, 0x766958, 0, 0.745, 0.037, 0.052, 0.069, 0.14, "box").rotation.x =
-      -0.52;
-  if (id === 4 || id === 11 || id === 5) {
-    part(o, 0x34383a, 0, 0.297, 0, 0.184, 0.082, 0.184, "tube");
-    part(o, 0x839791, 0, 0.344, 0, 0.14, 0.02, 0.14, "tube");
-  }
-  if (id === 25)
-    part(o, 0x6e4a26, 0, 0.176, 0, 0.012, 0.056, 0.012, "tube", -0.34);
-  if (id === 20)
-    for (let j of [0.045, 0.064, 0.22, 0.24])
-      part(o, 0x8cb5b3, 0, j, 0, 0.136, 0.009, 0.136, "tube");
-  return o;
-}
+import { model } from "./models.js";
+import { shape, surfaceY } from "../data/shapes.js";
+import { restHeight } from "../entities/fall.js";
 export function setupLights() {
   pool = [];
   effects = [];
@@ -238,19 +129,14 @@ export function setupLights() {
   }
   camera.layers.enable(1);
 }
-import { spec } from "../core/light.js";
+import { spec, beam } from "../core/light.js";
 const blood = new T.MeshStandardMaterial({ color: 0x4b090c }),
-  thread = new T.MeshBasicMaterial({ color: 0xa18149 }),
-  mist = new T.MeshBasicMaterial({
-    color: 0x39ff88,
-    transparent: true,
-    opacity: 0.1,
-  });
+  thread = new T.MeshStandardMaterial({ color: 0xa18149 });
 export function visuals(g) {
   let { p, w, t } = g,
     spot = 0,
     point = 3,
-    uv = false,
+    uv = [],
     count = 0;
   hand.visible = !p.hidden;
   const carried = p.bag[p.slot];
@@ -273,7 +159,7 @@ export function visuals(g) {
     flame.visible = false;
     l.castShadow = false;
   }
-  function light(id, x, y, z, held) {
+  function light(id, x, y, z, held, source) {
     let cone = [4, 5, 11, 13, 99].includes(id);
     if (cone ? spot >= 3 : point >= 7) return;
     let { l, flame } = pool[cone ? spot++ : point++],
@@ -297,17 +183,19 @@ export function visuals(g) {
       if (id === 99) l.target.position.set(p.x, 0, p.z);
       else if (held)
         camera.getWorldDirection(l.target.position).add(l.position);
-      else l.target.position.set(x, y - 0.25, z - 1);
+      else {
+        const d = beam(source);
+        l.target.position.set(x + d.x, y + d.y, z + d.z);
+      }
     }
     if (fire) {
-      flame.visible = true;
       flame.visible = !held || !p.hidden;
       let height = (id === 0 ? 0.047 : 0.072) * (1 + flick);
       flame.position.set(x + flick * 0.008, y + height * 0.42, z);
       flame.scale.set(height * 0.72, height, 1);
       flame.material.rotation = flick * 0.73;
     }
-    if (id === 11) uv = true;
+    if (id === 11) uv.push(l);
   }
   if (g.won) light(99, p.x, 10, p.z, false);
   if (g.flash > t) light(13, p.x, camera.position.y, p.z, true);
@@ -328,6 +216,7 @@ export function visuals(g) {
         if (o) o.visible = false;
         continue;
       }
+      if (!o && !held && !a.on && dist(a, p) > (g.practice ? 14 : 8)) continue;
       if (!o) {
         o = model(a, held ? hand : scene);
         nodes.set(a, o);
@@ -339,27 +228,61 @@ export function visuals(g) {
         o.userData.held = held;
         o.traverse((obj) => (obj.castShadow = !held));
       }
+      const { w: width, h, d } = shape(a);
+      if (id === 8) o.userData.screen.emissive.setHex(a.on ? 0x33557c : 0);
       if (held) {
-        o.position.set(
-          right ? 0.221 : -0.221,
-          -0.216 + Math.sin(p.distance * 6) * 0.009,
-          -0.35,
+        const side = right ? 1 : -1;
+        delete o.userData.restOffset;
+        o.position.copy(grips[right ? 0 : 1].position);
+        const torch = [4, 5, 11].includes(id);
+        const scale = Math.min(1.13, 0.185 / width, 0.39 / h);
+        o.scale.setScalar(scale);
+        o.rotation.set(
+          torch ? -1.41 : -0.39,
+          -side * 0.29,
+          torch ? 0 : side * 0.11,
+          "YXZ",
         );
-        o.scale.setScalar(0.41);
-        o.rotation.set(-0.48, right ? -0.32 : 0.32, 0.13);
+        o.translateY(Math.min(0.079, h * 0.26) * scale);
+        o.translateZ(-Math.max(0, d * scale * 0.38 - 0.017));
       } else {
-        o.position.set(a.x, a.y ?? 0.015, a.z);
         o.scale.setScalar(1);
-        o.rotation.set(a.spin || 0, 0.24, 0);
+        o.position.set(a.x, a.y ?? surfaceY(w, a), a.z);
+        if (a.attitude) {
+          o.quaternion.fromArray(a.attitude);
+          if (!a.flight) {
+            // Irregular silhouettes (handles, caps, etc.) sit on the mesh's
+            // lowest point once the approximate rigid body has come to rest.
+            if (o.userData.restOffset == null) {
+              const bottom = new T.Box3().setFromObject(o, true).min.y;
+              o.userData.restOffset = a.y - restHeight(a) - bottom;
+            }
+            o.position.y += o.userData.restOffset;
+          }
+        } else {
+          const flat =
+            [1, 8, 9, 10, 12, 14, 17, 18, 23, 24, 27, 28, 37].includes(id) ||
+            a.spin;
+          const yaw = a.exhibit
+            ? ((a.x < 10 ? 1 : -1) * Math.PI) / 2
+            : a.y
+              ? -Math.PI / 2
+              : Math.sin(a.x * 47 + a.z * 13) * Math.PI;
+          o.rotation.set(flat ? -Math.PI / 2 : 0, yaw, 0, "YXZ");
+          o.position.y += (flat ? d : h) * 0.5;
+        }
       }
       if (a.on && lights.includes(id)) {
-        if (held || id === 0) {
-          let u = o.localToWorld(
-            new T.Vector3(id === 0 ? -0.018 : 0, id === 0 ? 0.193 : 0.37, 0),
-          );
-          if (held && p.hidden) u.set(p.x, p.eyeHeight - 0.19, p.z);
-          light(id, u.x, u.y, u.z, held);
-        } else light(id, a.x, (a.y || 0) + 0.36, a.z, false);
+        const axis = [4, 5, 11].includes(id);
+        const u = o.localToWorld(
+          new T.Vector3(
+            id === 0 ? -0.008 : 0,
+            id === 0 ? 0.037 : id === 8 ? 0 : h * 0.5 + (axis ? 0.022 : 0),
+            id === 8 ? 0.022 : 0,
+          ),
+        );
+        if (held && p.hidden) u.set(p.x, p.eyeHeight - 0.19, p.z);
+        light(id, u.x, u.y, u.z, held, a);
       }
     }
   for (let [a, o] of nodes)
@@ -381,36 +304,37 @@ export function visuals(g) {
     m.scale.set(a, b, d);
     m.rotation.y = r;
   }
-  for (let [i, row] of Object.entries(w.fields)) {
-    let a = w.point(+i),
-      d = dist(p, a);
-    if (d > 8) continue;
-    if (row.blood) fx(blood, a.x, 0.024, a.z, 0.49, 0.012, 0.32);
-    if (uv && row.uv && d < 2) {
-      fx(uvMat, a.x, 0.026, a.z - 0.24, 0.19, 0.025, 0.155);
-      for (let j = 0; j < 4; j++)
-        fx(
-          uvMat,
-          a.x + (j - 1.5) * 0.05,
-          0.027,
-          a.z - 0.38 + Math.abs(1.5 - j) * 0.025,
-          0.032,
-          0.019,
-          0.163,
-        );
-    }
-    if (!p.hasLight && (row.wax || row.smoke) && d < p.radius)
-      for (let j = 0; j < 4; j++)
-        fx(
-          mist,
-          a.x + Math.sin(t + j) * 0.18,
-          0.24 + j * 0.14,
-          a.z,
-          0.27,
-          0.11,
-          0.27,
-        );
+  function underUV(a, y) {
+    return uv.some((l) => {
+      const to = new T.Vector3(a.x, y, a.z).sub(l.position);
+      if (to.length() > l.distance || w.walls(l.position, a)) return false;
+      const axis = new T.Vector3()
+        .subVectors(l.target.position, l.position)
+        .normalize();
+      return axis.dot(to.normalize()) > Math.cos(l.angle);
+    });
   }
+  // Heat, gas, wax and smoke exist solely in the AI perception fields.
+  if (p.hasLight)
+    for (let [i, row] of Object.entries(w.fields)) {
+      let a = w.point(+i),
+        d = dist(p, a);
+      if (d > 8) continue;
+      if (row.blood) fx(blood, a.x, 0.024, a.z, 0.49, 0.012, 0.32);
+      if (row.uv && d < 2 && underUV({ x: a.x, z: a.z - 0.29 }, 0.026)) {
+        fx(uvMat, a.x, 0.026, a.z - 0.24, 0.19, 0.025, 0.155);
+        for (let j = 0; j < 4; j++)
+          fx(
+            uvMat,
+            a.x + (j - 1.5) * 0.05,
+            0.027,
+            a.z - 0.38 + Math.abs(1.5 - j) * 0.025,
+            0.032,
+            0.019,
+            0.163,
+          );
+      }
+    }
   for (let a of w.marks) {
     if (!nodes.has(a)) {
       let m = part(
@@ -446,8 +370,10 @@ export function visuals(g) {
       }
       nodes.set(a, m);
     }
-    nodes.get(a).visible = a.uv ? uv && dist(a, p) < 2 : p.hasLight;
+    nodes.get(a).visible =
+      p.hasLight && (!a.uv || (dist(a, p) < 2 && underUV(a, 1.28)));
   }
+  if (!p.hasLight) return;
   for (let j = 1; j < w.thread.length; j++) {
     let a = w.thread[j],
       b = w.thread[j - 1];

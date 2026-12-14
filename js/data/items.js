@@ -78,7 +78,7 @@ export function populate(g) {
   if (floor === 1)
     for (let [j, id] of [37, 0, 20, 24].entries())
       w.items.push(
-        item(id, { x: a.x + 0.69, z: a.z - 1.1 - j * 0.58, y: 0.79, note: 0 }),
+        item(id, { x: a.x + 0.69, z: a.z - 1.1 - j * 0.58, y: 0.784, note: 0 }),
       );
   let ids = [
     1, 20, 23, 15, 24, 14, 34, 2, 3, 22, 25, 10, 0, 23, 20, 1, 15, 24, 34, 20,

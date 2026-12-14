@@ -234,6 +234,9 @@ function collector(g, m) {
   if (w.angry) return;
   if (m.cargo) {
     if (i === m.home) {
+      delete m.cargo.y;
+      delete m.cargo.attitude;
+      delete m.cargo.spin;
       Object.assign(m.cargo, pos(m), { nest: true });
       w.items.push(m.cargo);
       m.cargo = null;
