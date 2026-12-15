@@ -317,9 +317,10 @@ export function animate(g) {
     let phase = g.t * (m.mode === "HUNT" ? 13 : 6);
     o.position.set(
       m.x,
-      m.type === 5
-        ? 0.45 + 0.12 * Math.sin(phase)
-        : 0.035 * Math.cos(phase * 2),
+      g.w.rise(m) +
+        (m.type === 5
+          ? 0.45 + 0.12 * Math.sin(phase)
+          : 0.035 * Math.cos(phase * 2)),
       m.z,
     );
     o.rotation.y = m.heading;

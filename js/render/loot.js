@@ -1,3 +1,4 @@
+import { bloodLayer } from "./blood.js";
 import * as T from "three";
 import { scene, camera, renderer } from "./view.js";
 import { part, group, label, clean, nodes } from "./world.js";
@@ -5,6 +6,7 @@ import { dist, options } from "../core/base.js";
 import { lights } from "../data/items.js";
 let pool = [],
   effects = [],
+  drawBlood,
   hand,
   grips,
   uvMat = new T.MeshBasicMaterial({ color: 0x9275ff });
@@ -41,9 +43,10 @@ function makeFlame() {
   );
 }
 import { model } from "./models.js";
-import { shape, surfaceY } from "../data/shapes.js";
+import { shape, placeItem } from "../data/shapes.js";
 import { restHeight } from "../entities/fall.js";
 export function setupLights() {
+  drawBlood = bloodLayer(scene);
   pool = [];
   effects = [];
   hand = group(camera);
@@ -130,8 +133,7 @@ export function setupLights() {
   camera.layers.enable(1);
 }
 import { spec, beam } from "../core/light.js";
-const blood = new T.MeshStandardMaterial({ color: 0x4b090c }),
-  thread = new T.MeshStandardMaterial({ color: 0xa18149 });
+const thread = new T.MeshStandardMaterial({ color: 0xa18149 });
 export function visuals(g) {
   let { p, w, t } = g,
     spot = 0,
@@ -247,29 +249,15 @@ export function visuals(g) {
         o.translateZ(-Math.max(0, d * scale * 0.38 - 0.017));
       } else {
         o.scale.setScalar(1);
-        o.position.set(a.x, a.y ?? surfaceY(w, a), a.z);
-        if (a.attitude) {
-          o.quaternion.fromArray(a.attitude);
-          if (!a.flight) {
-            // Irregular silhouettes (handles, caps, etc.) sit on the mesh's
-            // lowest point once the approximate rigid body has come to rest.
-            if (o.userData.restOffset == null) {
-              const bottom = new T.Box3().setFromObject(o, true).min.y;
-              o.userData.restOffset = a.y - restHeight(a) - bottom;
-            }
-            o.position.y += o.userData.restOffset;
+        placeItem(o, w, a);
+        if (a.attitude && !a.flight) {
+          // Irregular silhouettes (handles, caps, etc.) sit on the mesh's
+          // lowest point once the approximate rigid body has come to rest.
+          if (o.userData.restOffset == null) {
+            const bottom = new T.Box3().setFromObject(o, true).min.y;
+            o.userData.restOffset = a.y - restHeight(a) - bottom;
           }
-        } else {
-          const flat =
-            [1, 8, 9, 10, 12, 14, 17, 18, 23, 24, 27, 28, 37].includes(id) ||
-            a.spin;
-          const yaw = a.exhibit
-            ? ((a.x < 10 ? 1 : -1) * Math.PI) / 2
-            : a.y
-              ? -Math.PI / 2
-              : Math.sin(a.x * 47 + a.z * 13) * Math.PI;
-          o.rotation.set(flat ? -Math.PI / 2 : 0, yaw, 0, "YXZ");
-          o.position.y += (flat ? d : h) * 0.5;
+          o.position.y += o.userData.restOffset;
         }
       }
       if (a.on && lights.includes(id)) {
@@ -314,13 +302,13 @@ export function visuals(g) {
       return axis.dot(to.normalize()) > Math.cos(l.angle);
     });
   }
+  drawBlood(g);
   // Heat, gas, wax and smoke exist solely in the AI perception fields.
   if (p.hasLight)
     for (let [i, row] of Object.entries(w.fields)) {
       let a = w.point(+i),
         d = dist(p, a);
       if (d > 8) continue;
-      if (row.blood) fx(blood, a.x, 0.024, a.z, 0.49, 0.012, 0.32);
       if (row.uv && d < 2 && underUV({ x: a.x, z: a.z - 0.29 }, 0.026)) {
         fx(uvMat, a.x, 0.026, a.z - 0.24, 0.19, 0.025, 0.155);
         for (let j = 0; j < 4; j++)
@@ -381,7 +369,7 @@ export function visuals(g) {
       fx(
         thread,
         (a.x + b.x) / 2,
-        0.036,
+        w.rise(a, true) + 0.036,
         (a.z + b.z) / 2,
         0.027,
         0.018,
@@ -391,7 +379,7 @@ export function visuals(g) {
   }
   for (let a of w.traps)
     if (!a.spent && dist(p, a) < 2)
-      fx(thread, a.x, 0.08, a.z, 1.72, 0.02, 0.023);
+      fx(thread, a.x, w.rise(a, true) + 0.08, a.z, 1.72, 0.02, 0.023);
 }
 export function capture(g) {
   if (!g.shutter) return;

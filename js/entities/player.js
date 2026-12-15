@@ -1,3 +1,4 @@
+import { flight, rise } from "../world/stairs.js";
 import { coverStep } from "./cover.js";
 import { key, dt, clamp, emit, trace, dir } from "../core/base.js";
 export function surfaceAt(w, i) {
@@ -107,7 +108,8 @@ export function physiology(g) {
     p.stance === 0 &&
     !p.hidden &&
     !g.action &&
-    !key.KeyE
+    !key.KeyE &&
+    !key.KeyF
   );
   let weight = p.bag.length * 0.013;
   p.stamina = clamp(
@@ -115,6 +117,8 @@ export function physiology(g) {
   );
   if (!p.stamina) p.exhaust = true;
   if (p.stamina >= 0.3) p.exhaust = false;
+  const elevation = w.rise(p),
+    climbing = elevation > 0 && elevation < rise;
   let speed = (p.run ? 3.82 : 1.68 - 0.94 * bend) * (p.hp === 1 ? 0.68 : 1),
     step = (dt * speed) / (n || 1);
   let ox = p.x,
@@ -124,6 +128,9 @@ export function physiology(g) {
     ["vx", x * f.x - z * f.z],
     ["vz", x * f.z + z * f.x],
   ]) {
+    // Preserve speed along the slope. The normal acceleration curve eases in and out.
+    if (climbing && axis === "vx")
+      v *= flight.tread / Math.hypot(flight.tread, flight.riser);
     const old = p[axis] || 0;
     const next = old + ((v * step) / dt - old) * ease;
     p[axis] = p.hidden || g.action?.still || Math.abs(next) < 0.005 ? 0 : next;
@@ -131,14 +138,24 @@ export function physiology(g) {
   w.move(p, p.vx * dt, p.vz * dt);
   if (ox === p.x) p.vx = 0;
   if (oz === p.z) p.vz = 0;
-  let moved = Math.hypot(p.x - ox, p.z - oz);
+  let moved = Math.hypot(p.x - ox, p.z - oz, w.rise(p) - elevation);
   p.moving = moved > 0;
   p.steps += moved;
   p.distance += moved;
   let zone = w.zone[w.index(p)],
     metal = p.bag.filter((i) => i.metal).length;
   const stride =
-    (p.crouch ? 0.54 : p.run ? 1.04 : 0.79) * (p.rightFoot ? 1.017 : 0.983);
+    (climbing
+      ? p.run
+        ? 0.83
+        : p.crouch
+          ? 0.38
+          : 0.56
+      : p.crouch
+        ? 0.54
+        : p.run
+          ? 1.04
+          : 0.79) * (p.rightFoot ? 1.017 : 0.983);
   if (p.moving && p.steps >= stride) {
     p.steps = Math.min(p.steps - stride, stride * 0.38);
     p.rightFoot = !p.rightFoot;

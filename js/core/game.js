@@ -1,19 +1,13 @@
+import { flight } from "../world/stairs.js";
+import { bleedStep } from "../entities/bleeding.js";
 import { shelter, doorStep } from "../entities/cover.js";
 import { prepareRoom, basement, practiceAction } from "./collection.js";
-import {
-  key,
-  reset,
-  dt,
-  random,
-  events,
-  emit,
-  dir,
-  dist,
-  clamp,
-} from "./base.js";
+import { key, reset, dt, random, events, emit, dist, clamp } from "./base.js";
 import { player, physiology } from "../entities/player.js";
 import { generate, save, restore } from "../world/grid.js";
-import { populate, catalog } from "../data/items.js";
+import { target } from "./target.js";
+export { target };
+import { populate } from "../data/items.js";
 import { take, use, lootStep } from "../entities/loot.js";
 import {
   populateEnemies,
@@ -35,7 +29,7 @@ export function fresh(seed, practice = false) {
   level(g, 1);
   return g;
 }
-export function level(g, floor) {
+export function level(g, floor, crossing) {
   for (let a of g.p.bag) if (a.id === 31) a.on = false;
   g.read = null;
   g.floor = floor;
@@ -55,93 +49,44 @@ export function level(g, floor) {
     prepareRoom(g);
     return;
   }
+  if (crossing) {
+    const { offset, over, yaw, pitch, vx, vz } = crossing;
+    const p = g.p;
+    p.x += offset;
+    p.z += flight.entry + flight.shutter - flight.transfer - over;
+    Object.assign(p, { yaw: yaw + Math.PI / 2, pitch, vx: vz, vz: -vx });
+    g.w.arrival = { open: 0 };
+    g.w.zone[g.w.start + g.w.n] = 0;
+    emit(g, p, "door", 32, "Затвор");
+  }
   populate(g);
   populateEnemies(g);
   save(g);
-}
-export function target(g) {
-  let w = g.w,
-    p = g.p,
-    f = dir(p),
-    best = Infinity,
-    result;
-  if (p.hidden) return { name: "Выйти", type: "hide" };
-  function check(a, type, name, range = 1.85) {
-    let d = dist(a, p);
-    if (d > range) return;
-    let dot = ((a.x - p.x) * f.x + (a.z - p.z) * f.z) / (d || 1);
-    if (type === "station") {
-      if (dot < 0.7) return;
-      const vertical = Math.atan2(a.y - (p.eyeHeight ?? 1.49), d) - p.pitch;
-      const score = 1 - dot + 0.24 * vertical * vertical + 0.025 * d;
-      if (score < best) {
-        result = { a, type, name };
-        best = score;
-      }
-      return;
-    }
-    if (type === "item") {
-      const vertical = Math.atan2((a.y ?? 0.1) - p.eyeHeight, d);
-      if ((d > 0.22 && dot < 0.48) || Math.abs(vertical - p.pitch) > 0.9)
-        return;
-    }
-    if (type === "hide" && dot < 0.9) return;
-    if (d > 0.72 && dot < 0.49) return;
-    if (type !== "door" && w.walls(p, a)) return;
-    let score =
-      d * 0.32 -
-      dot +
-      (type === "item"
-        ? Math.abs(
-            Math.atan2((a.y || 0.1) - (p.eyeHeight ?? 1.49), d) - p.pitch,
-          ) *
-            0.65 -
-          0.24
-        : 0);
-    if (score < best) {
-      result = { a, type, name };
-      best = score;
-    }
-  }
-  for (let a of Object.values(w.doors))
-    check(
-      a,
-      "door",
-      a.open
-        ? "Закрыть"
-        : a.lock === 1
-          ? "Заклинено · монтировка"
-          : a.lock
-            ? "Нужна карта"
-            : "Открыть",
-    );
-  for (let a of w.hides)
-    if (p.x > a.x + 0.4 && Math.abs(p.z - a.z) < 1.05)
-      check(a, "hide", a.table ? "Под стол" : "В шкаф", 1.52);
-  if (!w.top && !g.practice) {
-    check(w.point(w.exit), "up", "Подняться");
-    check(w.point(w.extra), "extra", "Служебная лестница · карта");
-  } else if (w.top && !g.signal)
-    check(w.beacon, "beacon", "Держите 5 с · передача", 2.4);
-  if (g.practice) for (let a of w.stations) check(a, "station", a.name, 2.15);
-  for (let a of w.items)
-    if (a.exhibit) check(a, "station", "Образец · " + catalog[a.id].name, 1.86);
-    else if (!a.flight)
-      check(a, "item", a.cassette ? "Кассета" : catalog[a.id].name, 2.08);
-  return result;
 }
 export function notice(g, text) {
   g.notice = text;
   g.until = g.t + 2.3;
 }
-export function act(g, slow, force = false) {
+export function act(g, slow, mode = "interact") {
   if (g.action) return;
   let obj = target(g),
     p = g.p,
-    w = g.w,
     a = obj?.a;
   let has = (id) => p.bag.some((o) => o.id === id);
-  if (force || !obj) return use(g, slow, force, obj);
+  const held = p.bag[p.slot];
+  if (mode === "use") {
+    const tool =
+      obj?.type === "door" &&
+      ((a.lock === 1 && held?.id === 27) || (a.lock === 2 && held?.id === 28));
+    if (!tool) return use(g, slow, true, obj);
+  }
+  if (mode === "pickup") {
+    if (obj?.type !== "item") return;
+    if (a.exhibit) return practiceAction(g, a);
+    return take(g, a, slow);
+  }
+  if (!obj && held?.id === 2 && held.on) return use(g, slow, false);
+
   switch (obj?.type) {
     case "station":
       practiceAction(g, a);
@@ -152,16 +97,7 @@ export function act(g, slow, force = false) {
         g.broadcast = g.t;
         g.arrivals = 0;
         notice(g, "Сигнал идёт · отойдите от маяка");
-      } else notice(g, "Удерживайте Е пять секунд");
-      break;
-    case "item":
-      take(g, a, slow);
-      break;
-    case "extra":
-      if (!has(28)) return notice(g, "Нужна ключ-карта");
-    case "up":
-      emit(g, p, "tin", 32);
-      level(g, g.floor + 1);
+      } else notice(g, "Удерживайте E или F пять секунд");
       break;
     case "hide":
       shelter(g, a, slow);
@@ -208,7 +144,18 @@ export function step(g) {
   g.t += dt;
   g.tick++;
   doorStep(g);
+  const { w, p } = g;
+  if (w.arrival && w.arrival.open < 1)
+    w.arrival.open = clamp(w.arrival.open + dt / 0.64);
   physiology(g);
+  for (const a of w.stairs) {
+    const over = p.x - a.x - flight.transfer;
+    if (over >= 0 && Math.abs(p.z - a.z) < 1 && !g.end) {
+      const { yaw, pitch, vx, vz } = p;
+      level(g, g.floor + 1, { offset: p.z - a.z, over, yaw, pitch, vx, vz });
+      return;
+    }
+  }
   lootStep(g);
   if (!g.practice) enemies(g);
   else
@@ -217,6 +164,7 @@ export function step(g) {
         trap.spent = true;
         emit(g, trap, "tin", 70, "Проверка растяжки");
       }
+  bleedStep(g);
   if (g.action?.type === "pry" && g.t >= g.action.end) {
     door(g, g.action.a, true);
     g.action = null;

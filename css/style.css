@@ -56,8 +56,23 @@ body > canvas {
   font-size: 26px;
 }
 #prompt {
+  width: min(94vw, 660px);
+  text-align: center;
+  line-height: 1.5;
   top: 60%;
   color: white;
+}
+#prompt small {
+  display: block;
+  color: #d5be9e;
+  font-size: clamp(12px, 0.86em, 15px);
+  letter-spacing: 0.03em;
+  text-shadow:
+    0 1px 4px #000,
+    0 0 14px #000;
+}
+#prompt small:empty {
+  display: none;
 }
 #subtitle {
   top: 77%;

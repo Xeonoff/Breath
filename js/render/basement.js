@@ -52,7 +52,9 @@ function printFile(type) {
   a.fillText("КОНТАКТ", -60, 10);
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
-  return new T.MeshStandardMaterial({ map });
+  const material = new T.MeshStandardMaterial({ map });
+  material.userData.paper = true;
+  return material;
 }
 export function construct(g, scene, block, part, label) {
   const w = g.w;
@@ -72,7 +74,7 @@ export function construct(g, scene, block, part, label) {
       emissiveIntensity: 0,
     });
     w.fixtures.push({ light, bulb, watts: warm ? 17 : 25 });
-    block(ink, x, 2.98, z, 0.064, 0.56, 0.064);
+    block(ink, x, 2.98, z, 0.064, 0.61, 0.064);
     part(scene, steel, x, 2.71, z, 0.54, 0.1, 0.54, "tube");
     part(scene, ink, x, 2.64, z, 0.71, 0.045, 0.71, "tube");
     part(scene, bulb, x, 2.57, z, 0.26, 0.15, 0.26, "ball");
@@ -99,9 +101,11 @@ export function construct(g, scene, block, part, label) {
       "tube",
     );
     pipe.rotation.x = Math.PI / 2;
-    for (let z = 4; z <= 16; z += 2.5)
+    for (let z = 4; z <= 16; z += 2.5) {
+      block(steel, x, 3.12, z, 0.051, 0.34, 0.044);
       part(scene, ink, x, 2.88, z, 0.28, 0.08, 0.28, "tube").rotation.x =
         Math.PI / 2;
+    }
   }
   for (let x of [4, 16]) {
     block(cement, x, 1.63, 10, 0.7, 3.26, 0.7);
@@ -117,7 +121,7 @@ export function construct(g, scene, block, part, label) {
     label("БЮРО НАБЛЮДЕНИЙ", "#ffca72", "#172421"),
     10,
     2.64,
-    3.1,
+    3.04,
     3.8,
     0.6,
     0.09,
@@ -150,6 +154,7 @@ export function construct(g, scene, block, part, label) {
       for (let d of [-2, 0, 2])
         block(steel, x + s * 0.505, 0.445, z + d, 0.075, 0.89, 0.08);
       block(brass, x + s * 0.6, 0.884, z, 0.018, 0.036, 4.36);
+      block(ink, x + s * 0.592, 0.802, z, 0.028, 0.124, 4.35);
     }
     for (let j = 0; j < 4; j++) {
       block(
@@ -161,7 +166,23 @@ export function construct(g, scene, block, part, label) {
         0.39,
         0.94,
       );
-      block(ink, x, 0.455, z - 1.52 + j * 1.02, 0.99, 0.11, 0.38);
+      const u = x + side * 0.49,
+        zz = z - 1.52 + j * 1.02;
+      block(ink, u, 0.44, zz, 0.034, 0.36, 0.91);
+      block(enamel, u + 0.019 * side, 0.44, zz, 0.028, 0.324, 0.87);
+      block(ink, u + 0.04 * side, 0.492, zz, 0.025, 0.089, 0.34);
+      block(steel, u + 0.065 * side, 0.507, zz, 0.043, 0.027, 0.297);
+      for (const k of [-1, 1])
+        block(
+          steel,
+          u + 0.048 * side,
+          0.493,
+          zz + k * 0.139,
+          0.064,
+          0.043,
+          0.029,
+        );
+      block(paper, u + 0.043 * side, 0.362, zz + 0.277, 0.016, 0.052, 0.133);
     }
     block(
       label(title, "#ffda88", "#192220"),
@@ -201,7 +222,7 @@ export function construct(g, scene, block, part, label) {
     label("ПОЛИГОН  /  −01", "#f5bc65"),
     10,
     0.59,
-    14.843,
+    14.836,
     1.84,
     0.43,
     0.025,
@@ -230,6 +251,10 @@ export function construct(g, scene, block, part, label) {
     0.18,
     0.04,
   );
+  for (const s of [-1, 1]) {
+    block(ink, 10.81 + s * 0.184, 1.02, 14.234, 0.021, 0.162, 0.024);
+    block(steel, 10.81 + s * 0.184, 0.96, 14.234, 0.067, 0.012, 0.097);
+  }
   // Cable spool.
   for (let y of [0.97, 1.13])
     part(scene, steel, 9.26, y, 14.43, 0.51, 0.025, 0.51, "tube");
@@ -238,7 +263,7 @@ export function construct(g, scene, block, part, label) {
   for (let i = 0; i < 3; i++) {
     block(
       label(["01   ПЕТЛИ", "02   ЗАКЛИНЕНО", "03   ДОСТУП"][i], "#ffcf8b"),
-      17.85,
+      17.836,
       2.66,
       14 - i * 4,
       1.72,
@@ -258,7 +283,7 @@ export function construct(g, scene, block, part, label) {
   for (let i = 0; i < 5; i++)
     block(
       label(String((i + 1) * 2) + " М", "#f6b858"),
-      3.055,
+      3.02,
       i === 0 ? 2.45 : 1.58,
       14.22 - i * 2,
       0.92,
@@ -268,7 +293,7 @@ export function construct(g, scene, block, part, label) {
     );
   block(
     label("ДИСТАНЦИЯ", "#f6b858"),
-    3.055,
+    3.02,
     2.88,
     14.22,
     1.38,

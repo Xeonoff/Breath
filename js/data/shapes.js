@@ -58,10 +58,32 @@ const cassette = box(103, 66, 14, 62);
 export const shape = (a) =>
   a.id === 37 && a.cassette ? cassette : shapes[a.id];
 export function surfaceY(w, a) {
+  const step = w.rise?.(a, true);
+  if (step) return step;
   const i = w.index(a);
   return w.grid[i] === 2 || w.zone[i] === 0
     ? 0.006
     : w.zone[i] === 2
       ? 0.012
       : 0;
+}
+
+// Shared pose for aiming and rendering. Static placements store base height,
+// while the rigid body stores its centre and orientation after a throw.
+const flatItems = new Set([1, 8, 9, 10, 12, 14, 17, 18, 23, 24, 27, 28, 37]);
+export function placeItem(o, w, a) {
+  o.position.set(a.x, a.y ?? surfaceY(w, a), a.z);
+  if (a.attitude) {
+    o.quaternion.fromArray(a.attitude);
+    return;
+  }
+  const flat = flatItems.has(a.id) || a.spin;
+  const yaw = a.exhibit
+    ? ((a.x < 10 ? 1 : -1) * Math.PI) / 2
+    : a.y
+      ? -Math.PI / 2
+      : Math.sin(a.x * 47 + a.z * 13) * Math.PI;
+  o.rotation.set(flat ? -Math.PI / 2 : 0, yaw, 0, "YXZ");
+  const s = shape(a);
+  o.position.y += (flat ? s.d : s.h) * 0.5;
 }

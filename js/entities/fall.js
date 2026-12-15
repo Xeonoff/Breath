@@ -111,7 +111,7 @@ export function fall(w, a) {
     inv.copy(q).invert();
     v.y -= 9.81 * h;
     const radius = extent(s, inv, up);
-    const ceiling = w.top ? Infinity : w.grid[w.index(a)] === 2 ? 1.04 : 3.26;
+    const ceiling = w.ceiling(a);
     a.y += v.y * h;
     if (a.y + radius > ceiling) {
       a.y = ceiling - radius;
@@ -140,7 +140,8 @@ export function fall(w, a) {
       let next = a[key] + v[key] * h;
       const blocked = (u) =>
         key === "x"
-          ? w.block(u, a.z, low, bottom)
+          ? w.block(u, a.z, low, bottom) ||
+            w.rise({ x: u, z: a.z }, true) > bottom
           : w.block(a.x, u, low, bottom);
       for (const sign of [-1, 1]) {
         const edge = next + sign * r;

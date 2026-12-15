@@ -43,7 +43,7 @@ export function plant(g, block, rod, label) {
     start = w.point(w.start),
     r = random(g.seed + g.floor * 233),
     meter = instrument();
-  const pipe = (c, x, z, d, h = 3.24) => rod(c, [x, 0, z], [x, h, z], d);
+  const pipe = (c, x, z, d, h = 3.29) => rod(c, [x, 0, z], [x, h, z], d);
   function valve(x, y, z) {
     rod(steel, [x - 0.25, y, z], [x, y, z], 0.05);
     for (let j = 0; j < 16; j++) {
@@ -64,6 +64,30 @@ export function plant(g, block, rod, label) {
   }
   // Twin insulated feeds with sag between the ceiling clips.
   const line = w.conduit || [];
+  for (const [j, a] of line.entries()) {
+    const x = a.x + 0.3,
+      z = a.z + 0.3,
+      y = w.top ? 3.32 : 2.56;
+    const end = j === 0 || j === line.length - 1;
+    if (w.top) {
+      block(iron, x + 0.44, 1.74, z, 0.094, 3.48, 0.094);
+      block(steel, x + 0.44, 0.07, z, 0.226, 0.14, 0.226);
+      block(iron, x + 0.206, 3.46, z, 0.533, 0.052, 0.086);
+    } else {
+      block(iron, x, 2.977, z, 0.038, 0.62, 0.038);
+      block(steel, x, 3.25, z, 0.167, 0.063, 0.133);
+    }
+    block(
+      end ? iron : steel,
+      x,
+      y + 0.047,
+      z,
+      end ? 0.262 : 0.098,
+      end ? 0.243 : 0.206,
+      end ? 0.262 : 0.098,
+    );
+    if (end) block(pitch, x, y - 0.078, z, 0.188, 0.037, 0.19);
+  }
   for (let j = 1; j < line.length; j++) {
     const a = line[j - 1],
       b = line[j],
@@ -83,10 +107,6 @@ export function plant(g, block, rod, label) {
           u ? 0.045 : 0.067,
         );
     }
-    if (w.top) {
-      if (j % 4 === 1)
-        block(iron, a.x + 0.37, 1.68, a.z + 0.37, 0.074, 3.36, 0.074);
-    } else block(steel, a.x + 0.3, 2.87, a.z + 0.3, 0.085, 0.74, 0.085);
   }
   if (w.top) return;
   // Service runs between intersections. Full-length runs avoid modular seams.
@@ -102,11 +122,16 @@ export function plant(g, block, rod, label) {
         y,
         a.z + (vertical ? v : u),
       ];
-      const len = b.z + b.x - (a.x + a.z);
+      if (!vertical && (i === w.exit || i === w.extra)) continue;
+      const len = b.z + b.x - a.x - a.z;
       if (len <= 2) continue;
       for (let k of [-0.69, -0.43]) {
         const dia = k === -0.69 ? 0.218 : 0.124;
         rod(k === -0.69 ? iron : rust, at(0, 2.94, k), at(len, 2.94, k), dia);
+        for (const v of [0, len - 0.063]) {
+          rod(steel, at(v, 2.94, k), at(v + 0.063, 2.94, k), dia + 0.045);
+          rod(iron, at(v + 0.03, 2.94, k), at(v + 0.03, 3.28, k), 0.034);
+        }
         for (let v = 1 + r(); v < len; v += 3 + r() * 2) {
           rod(pitch, at(v, 2.94, k), at(v + 0.078, 2.94, k), dia + 0.065);
           rod(
@@ -162,13 +187,13 @@ export function plant(g, block, rod, label) {
       for (let j = -1; j < 2; j++)
         block(pitch, x + j * 0.24, 1.26, z + 0.208, 0.17, 0.23, 0.03);
     } else if (type === 6 || type === 7) {
-      block(iron, x, 1.26, z, 1.32, 0.78, 0.055);
+      block(iron, x, 1.26, z - 0.087, 1.32, 0.78, 0.212);
       for (let j = 0; j < 7; j++)
         block(
           j === 2 ? rust : ivory,
           x - 0.49 + r() * 0.98,
           1.09 + r() * 0.37,
-          z + 0.038 + j * 0.006,
+          z + 0.021 + j * 0.0007,
           0.168,
           0.222,
           0.005,
@@ -179,7 +204,17 @@ export function plant(g, block, rod, label) {
         block(iron, x + j * 0.45, 1.17, z + 0.16, 0.417, 2.21, 0.047);
         for (let y of [0.43, 0.86, 1.29, 1.72, 2.15]) {
           block(steel, x + j * 0.45, y, z + 0.19, 0.38, 0.36, 0.04);
-          block(pitch, x + j * 0.45, y + 0.043, z + 0.23, 0.18, 0.053, 0.045);
+          const u = x + j * 0.45;
+          block(pitch, u, y + 0.043, z + 0.222, 0.192, 0.07, 0.029);
+          block(iron, u, y + 0.061, z + 0.244, 0.204, 0.023, 0.052);
+          block(ivory, u, y - 0.081, z + 0.212, 0.134, 0.051, 0.009);
+          for (const s of [-1, 1])
+            rod(
+              iron,
+              [u + s * 0.163, y + 0.143, z + 0.208],
+              [u + s * 0.163, y + 0.143, z + 0.219],
+              0.016,
+            );
         }
       }
     }
@@ -229,10 +264,21 @@ export function plant(g, block, rod, label) {
       );
     }
   }
+  rod(brass, [x - 0.86, 1.58, z - 1.55], [x - 0.63, 1.58, z - 1.55], 0.069);
   gauge(x - 0.56, 1.58, z - 1.55);
   valve(x - 0.53, 1.07, z - 1.55);
   for (let y of [0.37, 0.53, 2.08])
     rod(iron, [x - 0.9, y, z - 1], [x - 0.9, y, z - 3.34], 0.073);
+  for (const t of [-1.03, -3.3])
+    for (const y of [0.37, 0.53, 2.08]) {
+      rod(
+        steel,
+        [x - 0.9, y, z + t - 0.058],
+        [x - 0.9, y, z + t + 0.047],
+        0.095,
+      );
+      block(iron, x - 0.96, y, z + t, 0.11, 0.08, 0.05);
+    }
   if (!w.bench) return;
   const u = x + 0.73,
     v = z - 2;
@@ -249,14 +295,38 @@ export function plant(g, block, rod, label) {
       block(ivory, u - 0.289, y, pz + 0.293, 0.013, 0.063, 0.124);
     }
   }
+  block(iron, u, 0.044, v, 0.479, 0.088, 2.676);
+  for (const k of [-1, 1]) {
+    block(iron, x + 0.925, 1.115, v - 0.24 + k * 1.103, 0.072, 0.69, 0.078);
+    block(steel, u, 0.754, v + k * 1.382, 0.571, 0.056, 0.037);
+    for (const t of [-1, 0, 1])
+      for (const y of [0.18, 0.397, 0.614]) {
+        const zz = v + t * 0.88 + k * 0.122;
+        rod(
+          steel,
+          [u - 0.329, y + 0.018, zz],
+          [u - 0.272, y + 0.018, zz],
+          0.034,
+        );
+        rod(
+          iron,
+          [u - 0.291, y - 0.052, v + t * 0.88 + k * 0.389],
+          [u - 0.28, y - 0.052, v + t * 0.88 + k * 0.389],
+          0.018,
+        );
+      }
+  }
   block(iron, x + 0.942, 1.52, v - 0.24, 0.126, 1.39, 2.34);
   block(teal, x + 0.864, 1.5, v - 0.24, 0.048, 1.26, 2.19);
   for (let k = -1; k <= 1; k++) {
     const pz = v - 0.24 + k * 0.694;
     block(pitch, x + 0.831, 1.62, pz, 0.035, 0.876, 0.631);
     block(steel, x + 0.799, 1.62, pz, 0.035, 0.839, 0.597);
-    if (k === 1) gauge(x + 0.782, 1.815, pz);
-    else
+    if (k === 1) {
+      rod(pitch, [x + 0.71, 1.815, pz], [x + 0.795, 1.815, pz], 0.245);
+      rod(brass, [x + 0.697, 1.815, pz], [x + 0.719, 1.815, pz], 0.225);
+      rod(meter, [x + 0.692, 1.815, pz], [x + 0.698, 1.815, pz], 0.194);
+    } else
       for (let j = 0; j < 6; j++)
         block(pitch, x + 0.769, 1.708 + j * 0.042, pz, 0.03, 0.016, 0.434);
     for (let j = -1; j <= 1; j++) {
@@ -283,7 +353,7 @@ export function plant(g, block, rod, label) {
   }
   block(
     label("НАСОСНАЯ   /   09", "#252823", "#c6b078"),
-    x + 0.804,
+    x + 0.828,
     1.066,
     v - 0.24,
     1.22,
@@ -306,10 +376,15 @@ export function plant(g, block, rod, label) {
   }
   for (let j = 0; j < 3; j++) {
     const pos = (t) => [
-      x + 0.72 - 0.085 * Math.sin(t * Math.PI),
-      2.17 - (0.38 + j * 0.105) * Math.sin(t * Math.PI),
-      v + 0.44 + 1.17 * t,
+      x + 0.708 - (0.094 + j * 0.018) * Math.sin(t * Math.PI),
+      2.101 - (0.38 + j * 0.077) * Math.sin(t * Math.PI),
+      v - 0.16 + j * 0.05 + 0.792 * t,
     ];
+    for (const end of [0, 1]) {
+      const [u, y, z] = pos(end);
+      rod(iron, [u, y, z], [x + 0.864, y, z], 0.042);
+      rod(brass, [u - 0.008, y, z], [u + 0.04, y, z], 0.032);
+    }
     for (let k = 0; k < 12; k++)
       rod(j === 1 ? rust : pitch, pos(k / 12), pos((k + 1) / 12), 0.018);
   }

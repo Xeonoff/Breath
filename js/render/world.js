@@ -1,5 +1,6 @@
+import { duct, landings, doorModel, crate } from "./fittings.js";
 import { plant } from "./plant.js";
-import { surface } from "./surfaces.js";
+import { surface, decking } from "./surfaces.js";
 import { construct, lightBasement } from "./basement.js";
 import * as T from "three";
 import { scene, camera } from "./view.js";
@@ -112,6 +113,68 @@ export function label(text, color = "#e8e2d6", bg = "#192021") {
   map.colorSpace = T.SRGBColorSpace;
   return new T.MeshStandardMaterial({ map });
 }
+// Enamel faces are separate from the folded sheet, so no type appears on the returns.
+function sign(text, color = "#e2dcc8", bg = "#1c2a28") {
+  return { text, color, bg };
+}
+function enamel({ text, color, bg }, aspect) {
+  const el = document.createElement("canvas");
+  const width = (el.width = Math.round(128 * aspect));
+  el.height = 128;
+  const c = el.getContext("2d"),
+    rand = random(width + text.charCodeAt(0));
+  c.fillStyle = bg;
+  c.fillRect(0, 0, width, 128);
+  c.strokeStyle = color;
+  c.lineWidth = 2.8;
+  c.beginPath();
+  c.roundRect(10, 9, width - 20, 110, 11);
+  c.stroke();
+  c.fillStyle = color;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = "bold 65px Arial";
+  c.fillText(text, width / 2, 67, width - 85);
+  const grad = c.createLinearGradient(0, 0, 0, 128);
+  for (const [t, col] of [
+    [0, "#0008"],
+    [0.037, "#fff4"],
+    [0.14, "#fff1"],
+    [0.88, "#22160512"],
+    [1, "#000a"],
+  ])
+    grad.addColorStop(t, col);
+  c.fillStyle = grad;
+  c.fillRect(0, 0, width, 128);
+  for (let i = 0; i < width * 2; i++) {
+    c.fillStyle = rand() < 0.4 ? "#be8a5533" : "#170f0866";
+    const y = rand() ** 3 * 95;
+    c.fillRect(
+      rand() * width,
+      rand() < 0.6 ? 128 - y : y,
+      1 + rand() ** 4 * 9,
+      rand() * 3,
+    );
+  }
+  const map = new T.CanvasTexture(el);
+  map.colorSpace = T.SRGBColorSpace;
+  return new T.MeshStandardMaterial({ map, roughness: 0.48, metalness: 0.16 });
+}
+function pack(root) {
+  for (const geo of [box, cylinder]) {
+    const pieces = root.children.filter((o) => o.geometry === geo);
+    if (!pieces.length) continue;
+    const mesh = new T.InstancedMesh(geo, material(0xffffff), pieces.length);
+    pieces.forEach((p, i) => {
+      p.updateMatrix();
+      mesh.setMatrixAt(i, p.matrix);
+      mesh.setColorAt(i, p.material.color);
+      root.remove(p);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+}
 export const nodes = new Map();
 export function clean(root = scene) {
   let list = new Set();
@@ -136,6 +199,7 @@ export function build(g) {
   let w = g.w,
     n = w.n,
     batches = new Map(),
+    faces = new Map(),
     pipes = new Map();
   const up = new T.Vector3(0, 1, 0);
   function rod(c, a, b, d) {
@@ -149,32 +213,64 @@ export function build(g) {
     pipes.set(c, list);
   }
   function block(c, x, y, z, a, b, d, angle = 0) {
-    let batch = batches.get(c) || [];
+    let set = batches;
+    if (c.text || c.userData?.paper) {
+      const sin = Math.sin(angle),
+        cos = Math.cos(angle);
+      const at = (u, v, t) => [
+        x + cos * u + sin * t,
+        y + v,
+        z - sin * u + cos * t,
+      ];
+      if (c.text) {
+        const lift = d / 2;
+        block(0x2e302a, ...at(0, 0, -0.002), a, b, d, angle);
+        block(0x827c68, ...at(0, 0, lift), a - 0.006, b - 0.006, 0.006, angle);
+        for (const s of [-1, 1]) {
+          const u = s * (a * 0.5 - b * 0.183);
+          rod(0x242521, at(u, 0, lift), at(u, 0, lift + 0.006), b * 0.109);
+          rod(
+            0xafa68d,
+            at(u, 0, lift + 0.006),
+            at(u, 0, lift + 0.011),
+            b * 0.074,
+          );
+        }
+        c = enamel(c, a / b);
+        a -= 0.012;
+        b -= 0.012;
+      }
+      x += sin * (d / 2 + 0.004);
+      z += cos * (d / 2 + 0.004);
+      d = 1;
+      set = faces;
+    }
+    let batch = set.get(c) || [];
     dummy.position.set(x, y, z);
     dummy.scale.set(a, b, d);
     dummy.rotation.set(0, angle, 0);
     dummy.updateMatrix();
     batch.push(dummy.matrix.clone());
-    batches.set(c, batch);
+    set.set(c, batch);
   }
   let iron = 0x423f39,
     rust = 0x94452b,
     paint = 0x355b53;
-  let floorLabel = label("ЭТАЖ " + String(g.floor).padStart(2, "0")),
-    arrow = label(
-      g.floor === g.roof - 1 ? "ВЫХОД НА КРОВЛЮ" : "ЛЕСТНИЦА",
-      "#ffd691",
-    );
   const wall = surface(w, true, g.floor),
     slab = surface(w, false, g.floor);
+  let boards, steelDeck;
   block(slab, n - 1, -0.082, n - 1, n * 2, 0.164, n * 2);
-  if (!w.top) block(slab, n - 1, 3.35, n - 1, n * 2, 0.15, n * 2);
+  if (!w.top) {
+    // The last column is solid masonry except where the stair cores penetrate it.
+    const width = n * 2 - (w.stairs.length ? 2 : 0);
+    block(slab, width / 2 - 1, 3.35, n - 1, width, 0.15, n * 2);
+  }
   for (let i = 0; i < n * n; i++) {
     const { x, z } = w.point(i);
     if (w.grid[i] === 0 && w.zone[i] === 2) {
       for (let k = 0; k < 10; k++) {
         block(
-          [0x74513c, 0x835f42, 0x644739][(k + 3 * i + Math.floor(i / 7)) % 3],
+          (boards ??= decking(true)),
           x - 0.9 + k * 0.2,
           0.006,
           z,
@@ -185,7 +281,7 @@ export function build(g) {
       }
     }
     if ((w.grid[i] === 0 && w.zone[i] === 0) || w.grid[i] === 2) {
-      block(0x465053, x, 0.003, z, 2, 0.006, 2);
+      block((steelDeck ??= decking(false)), x, 0.003, z, 2, 0.006, 2);
       for (let dx of [-0.84, 0.84]) {
         block(iron, x + dx, 0.009, z, 0.055, 0.012, 2);
         for (let dz of [-0.78, 0, 0.78])
@@ -193,35 +289,17 @@ export function build(g) {
       }
     }
     if (w.grid[i] === 1) {
+      if (w.stairs.some((a) => i === a.i + 2)) continue;
       if (
         [1, -1, n, -n].some((k) => w.grid[i + k] !== 1 && w.grid[i + k] != null)
       )
         block(wall, x, w.top ? 0.65 : 1.65, z, 2, w.top ? 1.3 : 3.3, 2);
     } else if (w.grid[i] === 2) {
-      block(iron, x, 2.16, z, 2, 2.22, 2);
-      for (let side of [-1, 1])
-        block(iron, x + side * 0.938, 0.52, z, 0.124, 1.04, 2);
+      duct(x, z, wall, block, rod);
     }
   }
-  if (!g.practice) plant(g, block, rod, label);
-  for (let a of w.props) {
-    block(0x725639, a.x, 0.35, a.z, 0.45, 0.7, 0.67);
-    for (let k of [-1, 1]) {
-      block(0x493e32, a.x + 0.226, 0.35, a.z + k * 0.292, 0.037, 0.71, 0.052);
-      block(
-        0x977555,
-        a.x + 0.11,
-        0.701,
-        a.z + k * 0.19,
-        0.129,
-        0.018,
-        0.224,
-        0.12,
-      );
-    }
-    block(0x9a8d74, a.x + 0.227, 0.41, a.z, 0.016, 0.118, 0.28);
-    for (let j of [0.08, 0.6]) block(iron, a.x, j, a.z, 0.49, 0.06, 0.71);
-  }
+  if (!g.practice) plant(g, block, rod, sign);
+  for (const a of w.props) crate(a, block, rod);
   for (let a of w.hides) {
     const { x, z } = a;
     if (a.table) {
@@ -233,6 +311,19 @@ export function build(g) {
         block(paint, x, 0.34, z + s * 0.462, 0.686, 0.044, 0.039);
         block(paint, x + s * 0.319, 0.712, z, 0.057, 0.159, 1);
       }
+      // Folded apron and adjustable levelling feet.
+      for (const s of [-1, 1]) {
+        for (const k of [-1, 1]) {
+          const u = x + s * 0.31,
+            v = z + k * 0.462;
+          rod(iron, [u, 0, v], [u, 0.056, v], 0.092);
+          block(iron, u, 0.094, v, 0.075, 0.092, 0.078);
+          rod(iron, [u, 0.56, v], [x + s * 0.131, 0.8, v], 0.037);
+          rod(0x8e8875, [u, 0.717, v], [x + s * 0.359, 0.717, v], 0.027);
+        }
+        block(iron, x, 0.762, z + s * 0.5, 0.752, 0.061, 0.043);
+        block(0xa58c69, x, 0.891, z + s * 0.499, 0.742, 0.009, 0.023);
+      }
       block(0x665947, x + 0.37, 0.65, z - 0.301, 0.022, 0.362, 0.366);
       block(0x665947, x + 0.203, 0.902, z - 0.301, 0.36, 0.017, 0.366);
       block(iron, x - 0.33, 0.17, z, 0.061, 0.077, 0.98);
@@ -242,8 +333,30 @@ export function build(g) {
         block(paint, x, 1.1, z + side * 0.51, 0.757, 2.2, 0.038);
         block(iron, x + 0.35, 1.1, z + side * 0.468, 0.05, 2.2, 0.067);
       }
-      for (let y of [0.06, 1.94, 2.166])
+      for (let y of [0.06, 2.166])
         block(iron, x, y, z, 0.75, 0.062, 1.015);
+      // Recess the shelf behind the swinging leaves.
+      block(iron, x - 0.035, 1.94, z, 0.666, 0.032, 1.015);
+      block(0x252822, x + 0.326, 0.051, z, 0.071, 0.102, 0.902);
+      block(paint, x, 2.185, z, 0.775, 0.046, 1.072);
+      block(paint, x + 0.36, 2.131, z, 0.05, 0.077, 1.047);
+      for (const s of [-1, 1]) {
+        block(0x202520, x + 0.318, 1.093, z + s * 0.444, 0.062, 2.023, 0.022);
+        for (const y of [0.238, 1.078, 1.944]) {
+          rod(
+            iron,
+            [x + 0.375, y - 0.077, z + s * 0.448],
+            [x + 0.375, y + 0.077, z + s * 0.448],
+            0.037,
+          );
+          rod(
+            0x887d66,
+            [x + 0.375, y - 0.022, z + s * 0.448],
+            [x + 0.375, y + 0.022, z + s * 0.448],
+            0.042,
+          );
+        }
+      }
       // Two narrow leaves open out along the cheeks. The louvres have real gaps.
       const pair = [];
       for (let s of [-1, 1]) {
@@ -261,31 +374,82 @@ export function build(g) {
         ) => part(o, c, dx, y, -s * offset, depth, h, width);
         leaf(paint, 0.696, 1.252);
         leaf(paint, 1.898, 0.516);
-        for (let k = 0; k <= 5; k++)
-          leaf(iron, 1.324 + k * 0.063, 0.019, 0.437, 0.22, 0.044).rotation.z =
-            -0.18;
-        leaf(iron, 1.094, 0.303, 0.052, 0.383, 0.049, 0.027);
-        leaf(0xd4ab66, 1.11, 0.164, 0.022, 0.383, 0.055, 0.062);
-        leaf(0xb7ac90, 1.81, 0.089, 0.22, 0.22, 0.012, 0.019);
-        leaf(0x282928, 1.809, 0.038, 0.159, 0.22, 0.014, 0.023);
-        for (let y of [0.205, 1.935])
-          leaf(iron, y, 0.135, 0.024, 0.012, 0.052, 0.02);
-      }
-      for (const leaf of pair) {
-        const panels = new T.InstancedMesh(
-          box,
-          material(0xffffff),
-          leaf.children.length,
+        // Full-height folded stiles close both ends of each louvre slot.
+        for (const u of [0.026, 0.414]) {
+          leaf(paint, 1.101, 2.053, 0.046, u, 0.032);
+          leaf(
+            iron,
+            1.482,
+            0.366,
+            0.017,
+            u < 0.2 ? 0.046 : 0.394,
+            0.051,
+            0.003,
+          );
+          leaf(
+            0x698076,
+            1.481,
+            0.353,
+            0.006,
+            u < 0.2 ? 0.054 : 0.386,
+            0.009,
+            0.031,
+          );
+        }
+        for (const y of [1.315, 1.648])
+          leaf(iron, y, 0.027, 0.364, 0.22, 0.051, 0.003);
+        for (let k = 0; k < 6; k++) {
+          const y = 1.346 + 0.054 * k;
+          leaf(0x4a655e, y, 0.013, 0.342, 0.22, 0.052).rotation.z = -0.36;
+          leaf(iron, y - 0.011, 0.012, 0.342, 0.22, 0.011, 0.022);
+        }
+        leaf(iron, 0.623, 0.872, 0.276, 0.192, 0.009, 0.015);
+        leaf(paint, 0.623, 0.851, 0.257, 0.192, 0.009, 0.021);
+        for (let j = 0; j < 4; j++) {
+          leaf(0x192222, 0.296 + j * 0.051, 0.023, 0.196, 0.192, 0.011, 0.031);
+          leaf(
+            0x557268,
+            0.31 + j * 0.051,
+            0.015,
+            0.209,
+            0.192,
+            0.02,
+            0.034,
+          ).rotation.z = -0.25;
+        }
+        leaf(iron, 1.077, 0.279, 0.072, 0.375, 0.022, 0.023);
+        for (const y of [1.02, 1.172])
+          leaf(0x8c744e, y, 0.024, 0.024, 0.375, 0.071, 0.052);
+        part(
+          o,
+          0xab905e,
+          0.082,
+          1.096,
+          -s * 0.375,
+          0.023,
+          0.172,
+          0.023,
+          "tube",
         );
-        leaf.children.forEach((part, i) => {
-          part.updateMatrix();
-          panels.setMatrixAt(i, part.matrix);
-          panels.setColorAt(i, part.material.color);
-        });
-        panels.castShadow = panels.receiveShadow = true;
-        leaf.clear();
-        leaf.add(panels);
+        part(
+          o,
+          0xb7a57f,
+          0.039,
+          0.976,
+          -s * 0.375,
+          0.031,
+          0.018,
+          0.031,
+          "tube",
+          Math.PI / 2,
+        );
+        leaf(0x252828, 0.976, 0.017, 0.005, 0.375, 0.006, 0.049);
+        leaf(iron, 1.846, 0.104, 0.223, 0.22, 0.016, 0.02);
+        leaf(0xb7ac90, 1.846, 0.072, 0.184, 0.22, 0.009, 0.031);
+        for (let j = 0; j < 4; j++)
+          leaf(0x574c37, 1.846, 0.025, 0.009, 0.183 + j * 0.019, 0.004, 0.037);
       }
+      for (const leaf of pair) pack(leaf);
       nodes.set(a, pair);
     }
   }
@@ -293,75 +457,37 @@ export function build(g) {
     let o = group();
     nodes.set(a, o);
     o.position.set(a.x, 0, a.z - 0.92);
-    part(o, a.lock ? rust : paint, 0, 1.2, 0.92, 0.12, 2.4, 1.84);
-    part(o, 0xddb85a, 0.01, 1, 1.6, 0.34, 0.09, 0.18);
-    for (let y of [0.14, 1.17, 2.26])
-      part(o, iron, 0, y, 0.006, 0.174, 0.218, 0.174, "tube");
-    for (let side of [-1, 1]) {
-      block(iron, a.x, 1.2, a.z + side * 0.965, 0.245, 2.4, 0.07);
-      part(o, iron, side * 0.069, 1.26, 0.92, 0.029, 1.91, 1.47);
-      part(
-        o,
-        a.lock ? rust : paint,
-        side * 0.091,
-        1.26,
-        0.92,
-        0.023,
-        1.82,
-        1.382,
-      );
-      for (let k = 0; k < 4; k++)
-        part(
-          o,
-          0x252827,
-          side * 0.109,
-          0.52 + k * 0.079,
-          0.92,
-          0.035,
-          0.043,
-          0.986,
-        );
-      part(o, 0xc6ac76, side * 0.103, 1.64, 0.92, 0.024, 0.125, 1.36);
-      if (a.lock === 2) {
-        part(o, 0x181c1c, side * 0.128, 1.27, 1.536, 0.079, 0.23, 0.144);
-        part(o, 0xc9a351, side * 0.17, 1.28, 1.536, 0.009, 0.018, 0.109);
-      }
-    }
-    block(iron, a.x, 2.83, a.z, 0.2, 0.86, 2);
+    doorModel(a, o, part, block, rod, wall);
+    pack(o);
   }
-  if (g.practice) construct(g, scene, block, part, label);
-  else if (!w.top) {
-    let a = w.point(w.start);
-    block(floorLabel, a.x - 0.954, 1.63, a.z - 2.55, 1.12, 0.282, 0.06, 1.57);
-    for (let i of g.practice ? [] : [w.exit, w.extra]) {
-      let { x, z } = w.point(i);
-      for (let j = 0; j < 9; j++)
-        block(
-          i === w.exit ? 0xb6aa8d : rust,
-          x,
-          0.12 * j,
-          z + 0.84 - j * 0.225,
-          1.65,
-          0.23,
-          0.224,
-        );
-      for (let k of [-1, 1]) {
-        rod(
-          iron,
-          [x + k * 0.82, 0.08, z + 0.83],
-          [x + k * 0.82, 1.14, z + 0.83],
-          0.054,
-        );
-        rod(
-          rust,
-          [x + k * 0.82, 1.14, z + 0.83],
-          [x + k * 0.82, 2.09, z - 0.97],
-          0.069,
-        );
-      }
-      block(arrow, x, 2.3, z - 0.9, 1.58, 0.39, 0.08);
+  if (g.practice) construct(g, scene, block, part, sign);
+  else {
+    landings(g, {
+      block,
+      rod,
+      part,
+      group,
+      pack,
+      nodes,
+      label: sign,
+      wall,
+      deck: steelDeck,
+    });
+    if (!w.top) {
+      const a = w.point(w.start);
+      block(
+        sign("ЭТАЖ " + String(g.floor).padStart(2, "0")),
+        a.x - 0.982,
+        1.63,
+        a.z - 2.55,
+        1.12,
+        0.282,
+        0.043,
+        Math.PI / 2,
+      );
     }
-  } else {
+  }
+  if (w.top) {
     let { x, z } = w.beacon;
     for (let k = 0; k < 4; k++)
       block(iron, x - 2 + k * 1.4, 2, z - 1, 0.09, 4, 0.09);
@@ -371,11 +497,12 @@ export function build(g) {
     block(iron, x, 3.2, z, 0.085, 4, 0.085);
     for (let j = 0; j < 5; j++)
       block(iron, x, 4.8 - j * 0.24, z, 1.3 - j * 0.2, 0.03, 0.04);
-    block(label("СИГНАЛ"), x, 1, z + 0.46, 1, 0.26, 0.05);
+    block(sign("СИГНАЛ"), x, 1, z + 0.46, 1, 0.26, 0.05);
   }
   for (const [set, geo] of [
     [batches, box],
     [pipes, cylinder],
+    [faces, new T.PlaneGeometry()],
   ]) {
     // Group painted pieces spatially. A short-range light can skip whole sections.
     const chunks = new Map();
@@ -408,6 +535,12 @@ export function build(g) {
 }
 export function updateWorld(g) {
   if (g.practice) lightBasement(g);
+  if (g.w.arrival) {
+    const leaf = nodes.get(g.w.arrival),
+      k = g.w.arrival.open;
+    leaf.visible = k < 1;
+    leaf.position.y = 2.48 * k;
+  }
   let p = g.p,
     t = g.t;
   for (let a of Object.values(g.w.doors)) {
@@ -427,7 +560,8 @@ export function updateWorld(g) {
     (p.bpm > 150 ? 0.012 : 0) + (p.bleed && !(p.pain > t) ? 0.006 : 0);
   camera.position.set(
     p.x,
-    (p.eyeHeight ?? 1.49) +
+    g.w.rise(p) +
+      (p.eyeHeight ?? 1.49) +
       (p.hidden ? 0 : Math.sin(p.distance * 7.55) * 0.017) +
       p.lung * 0.006,
     p.z,

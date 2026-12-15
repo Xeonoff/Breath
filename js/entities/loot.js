@@ -35,7 +35,7 @@ export function take(g, a, slow) {
     delete a.flight;
     delete a.nest;
     if (!illuminated(g)) {
-      notice(g, catalog[a.id].name + (g.stats.items === 1 ? "  ·  F" : ""));
+      notice(g, catalog[a.id].name + (g.stats.items === 1 ? "  ·  ПКМ" : ""));
       g.until = g.t + 1.35;
     } else g.until = 0;
     delete a.spin;
@@ -58,8 +58,20 @@ export function toss(g, drop = false) {
   let d = dir(p);
   remove(p, a);
   if ([19, 31].includes(a.id)) a.on = false;
-  Object.assign(a, pos(p), { y: drop ? surfaceY(g.w, p) : p.eyeHeight - 0.23 });
-  if (!drop) {
+  Object.assign(a, pos(p), {
+    y: drop ? surfaceY(g.w, p) : p.eyeHeight + g.w.rise(p) - 0.23,
+  });
+  if (drop) {
+    // Leave space to look down at a placed object and pick it back up.
+    for (let i = 1; i <= 6; i++) {
+      const x = p.x + d.x * i * 0.1,
+        z = p.z + d.z * i * 0.1;
+      if (g.w.block(x, z, true)) break;
+      a.x = x;
+      a.z = z;
+    }
+    a.y = surfaceY(g.w, a);
+  } else {
     launch(a, p, d);
     emit(g, p, "air", 10, "Бросок");
   }
@@ -202,7 +214,7 @@ export function use(g, slow, force, obj) {
   }
   if ([27, 28, 29, 30].includes(id)) {
     if (obj?.type !== "door") return notice(g, "Подойдите к двери");
-    if (id < 29) return notice(g, "Е · открыть дверь");
+    if (id < 29) return notice(g, "E / F · открыть дверь");
     obj.a[id === 29 ? "oil" : "tape"] = true;
     noise(info.mat, id === 30 && slow ? 62 : info.loud);
     if (id === 29) trace(g, p, "oil", 30, 120);

@@ -4,3 +4,5 @@ artifacts/
 tests/
 *.tgz
 *.zip
+AUDIO.md
+AUDIT.md

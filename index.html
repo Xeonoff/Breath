@@ -6,9 +6,9 @@
   /><title>ВДОХ • Комбинат №9</title
   ><link rel="icon" href="data:," /><link
     rel="stylesheet"
-    href="css/style.css?v=0914"
+    href="css/style.css?v=0915d"
   />
-  <link rel="stylesheet" href="css/menu.css?v=0914" />
+  <link rel="stylesheet" href="css/menu.css?v=0915d" />
   <body>
     <div id="hud" hidden></div>
     <div id="screen"></div>
@@ -20,18 +20,18 @@
       // Keep relative imports on the same release under /Breath/ and at the root.
       const modules = {
         "": "main",
-        core: "audio base collection foley game light look timbres",
+        core: "audio base collection foley game light look target timbres",
         data: "files items shapes",
-        entities: "cover fall loot monsters player",
-        render: "basement beasts loot models plant surfaces view world",
+        entities: "bleeding cover fall loot monsters player",
+        render: "basement beasts blood loot models fittings plant surfaces view world",
         ui: "hud menu tape",
-        world: "grid",
+        world: "grid stairs",
       };
       const versions = {};
       for (const [dir, names] of Object.entries(modules)) {
         for (const name of names.split(" ")) {
           const path = "./js/" + (dir ? dir + "/" : "") + name + ".js";
-          versions[path] = path + "?v=0914";
+          versions[path] = path + "?v=0915d";
         }
       }
       map.textContent = JSON.stringify({
@@ -46,6 +46,6 @@
       });
       document.head.append(map);
     </script>
-    <script type="module" src="js/main.js?v=0914"></script>
+    <script type="module" src="js/main.js?v=0915d"></script>
   </body>
 </html>

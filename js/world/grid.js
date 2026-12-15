@@ -1,3 +1,4 @@
+import { stairways, ductHalf } from "./stairs.js";
 import { doorHits } from "../entities/cover.js";
 import { random, dist, clamp } from "../core/base.js";
 export function generate(seed, floor, roof) {
@@ -19,7 +20,8 @@ export function generate(seed, floor, roof) {
     top = floor === roof;
   let axes = [2];
   while (n - 3 - axes.at(-1) > 7)
-    axes.push(axes.at(-1) + 4 + Math.floor(r() * 3));
+    // Reserve room for two opposite walls and at least one interior cell.
+    axes.push(Math.min(n - 7, axes.at(-1) + 4 + Math.floor(r() * 3)));
   axes.push(n - 3);
   let junctions = [];
   for (let z = 1; z < n - 1; z++)
@@ -127,7 +129,8 @@ export function generate(seed, floor, roof) {
   let free = [];
   for (let i = 0; i < grid.length; i++)
     if (!grid[i] && !doors[i] && i !== exit && i !== start) {
-      free.push(i);
+      if (i !== start + n && (top || (i !== exit + 1 && i !== extra + 1)))
+        free.push(i);
       if (r() < 0.13 && grid[i - 1] === 1)
         props.push({ ...point(i), x: point(i).x - 0.76 });
     }
@@ -163,11 +166,15 @@ export function generate(seed, floor, roof) {
 }
 export function attach(w) {
   let { n, grid, doors } = w;
-  w.index = (a) => Math.round(a.z / 2) * n + Math.round(a.x / 2);
   w.point = (i) => ({ x: 2 * (i % n), z: 2 * Math.floor(i / n) });
+  // Some older seeds placed a door and a duct in the same cell.
+  for (const d of Object.values(doors)) if (grid[d.i] === 2) grid[d.i] = 0;
+  stairways(w);
+  if (!w.benches) w.props = w.props.filter((a) => w.index(a) !== w.start + n);
   // Keep the entire collision footprint clear of the low ceiling before rising.
   const half = 0.22;
   w.vent = ({ x, z }) => {
+    if (x > 2 * n - 3 - half) return false;
     const left = Math.round((x - half) / 2),
       right = Math.round((x + half) / 2);
     const near = n * Math.round((z - half) / 2),
@@ -220,11 +227,12 @@ export function attach(w) {
     return 0;
   };
   w.block = (x, z, crouch = false, height = 0) => {
-    let i = Math.round(x / 2) + Math.round(z / 2) * n;
+    let i = w.cell(x, z);
     return (
       grid[i] === 1 ||
       grid[i] === undefined ||
-      (!crouch && grid[i] === 2) ||
+      (grid[i] === 2 && (!crouch || Math.abs(x - 2 * (i % n)) > ductHalf)) ||
+      w.stairWall(x, z, height || (crouch ? 1.02 : 1.85)) ||
       w.support(x, z) > height ||
       leaves.some(
         (d) =>
@@ -247,10 +255,14 @@ export function attach(w) {
       count = 0,
       last = -1;
     for (let s = 1; s < cells; s++) {
-      let i =
-        Math.round((a.x + ((b.x - a.x) * s) / cells) / 2) +
-        n * Math.round((a.z + ((b.z - a.z) * s) / cells) / 2);
-      if (i !== last && (grid[i] === 1 || (doors[i] && !doors[i].open)))
+      let i = w.cell(
+        a.x + ((b.x - a.x) * s) / cells,
+        a.z + ((b.z - a.z) * s) / cells,
+      );
+      if (
+        i !== last &&
+        (i < 0 || grid[i] === 1 || (doors[i] && !doors[i].open))
+      )
         count++;
       last = i;
     }
@@ -280,6 +292,22 @@ export function restore() {
       delete w.signs;
     }
     attach(w);
+    const p = g.p;
+    if (w.vent(p)) {
+      const cx = 2 * Math.round(p.x / 2),
+        limit = ductHalf - 0.225;
+      p.x = clamp(p.x, cx - limit, cx + limit);
+    }
+    // A legacy save may be standing in the new service door or its jamb.
+    const gate = w.doors[w.extra + 1];
+    if (
+      gate &&
+      !gate.open &&
+      !gate.swing &&
+      Math.abs(p.x - gate.x) < 0.34 &&
+      Math.abs(p.z - gate.z) < 1.22
+    )
+      p.x = gate.x - 0.39;
     if (!g.p.cover) {
       g.p.hidden = false;
       if (w.support(g.p.x, g.p.z)) Object.assign(g.p, w.point(w.index(g.p)));

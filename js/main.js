@@ -35,7 +35,7 @@ let g,
   world,
   last = 0,
   acc = 0,
-  pressed = {},
+  pending,
   frames = 0,
   fps = 60,
   since = 0,
@@ -78,7 +78,7 @@ function resume() {
   renderer.domElement.style.opacity = g.t < 1.5 ? 0 : 1;
   muteVisible(false);
   reset();
-  pressed = {};
+  cancelAction();
   state = "play";
   since = performance.now();
   frames = 0;
@@ -106,6 +106,7 @@ function finish() {
 }
 function pause() {
   if (state !== "play") return;
+  cancelAction();
   save(g);
   state = "pause";
   reset();
@@ -120,14 +121,87 @@ addEventListener("pagehide", () => {
 document.onvisibilitychange = () => {
   if (document.hidden) pause();
 };
+let lockedAt = -Infinity;
 document.onpointerlockchange = () => {
+  lockedAt = performance.now();
   look.reset();
   if (!document.pointerLockElement) pause();
 };
 renderer.domElement.onclick = lock;
+const interactKey = (k) => k === "KeyE" || k === "KeyF";
+function cancelAction() {
+  pending = null;
+  if (g) g.holding = null;
+}
+function startAction(button, mode) {
+  if (
+    pending ||
+    g.action ||
+    g.read ||
+    g.photo != null ||
+    (g.inv && mode !== "use")
+  )
+    return;
+  const obj = target(g),
+    held = g.p.bag[g.p.slot];
+  if (mode === "pickup" && obj?.type !== "item") return;
+  if (mode === "use" && !held) return;
+  if (
+    mode === "interact" &&
+    (obj?.type === "item" || (!obj && !(held?.id === 2 && held.on)))
+  )
+    return;
+  pending = { button, mode, start: g.t, held, obj };
+  if (mode === "interact" && obj?.type === "beacon") g.holding = g.t;
+}
+function endAction(button) {
+  if (!pending || pending.button !== button) return;
+  const { mode, start, obj, held } = pending;
+  cancelAction();
+  if (
+    state !== "play" ||
+    g.read ||
+    g.photo != null ||
+    g.action ||
+    g.p.bag[g.p.slot] !== held
+  )
+    return;
+  // Never transfer a held command to another target or to a different tool.
+  if (mode !== "use" || [27, 28, 29, 30].includes(held.id)) {
+    const current = target(g);
+    if (obj?.type !== current?.type || obj?.a !== current?.a) return;
+  }
+  act(
+    g,
+    g.t - start >= 0.6 && !(mode === "interact" && obj?.type === "beacon"),
+    mode,
+  );
+}
+document.addEventListener("contextmenu", (e) => {
+  if (state === "play") e.preventDefault();
+});
+document.addEventListener("mousedown", (e) => {
+  if (state !== "play" || document.pointerLockElement !== renderer.domElement)
+    return;
+  if (e.button !== 0 && e.button !== 2) return;
+  e.preventDefault();
+  startAction(e.button, e.button === 0 ? "pickup" : "use");
+});
+document.addEventListener("mouseup", (e) => endAction(e.button));
+addEventListener("blur", () => {
+  cancelAction();
+  reset();
+});
 onmousemove = (e) => {
-  if (state === "play" && document.pointerLockElement === renderer.domElement)
-    look.move(e.movementX, e.movementY, options.sensitivity);
+  if (state !== "play" || document.pointerLockElement !== renderer.domElement)
+    return;
+  // Some browsers report the cursor recentering as a movement on entry.
+  if (
+    performance.now() - lockedAt < 70 &&
+    Math.hypot(e.movementX, e.movementY) > 32
+  )
+    return;
+  look.move(e.movementX, e.movementY, options.sensitivity);
 };
 onkeydown = (e) => {
   let k = e.code;
@@ -144,9 +218,10 @@ onkeydown = (e) => {
     switchLights(g);
     return;
   }
+  if (k === "Tab" || k === "Escape" || k === "KeyG" || k.startsWith("Digit"))
+    cancelAction();
   if (bagKey(g, k)) return;
   key[k] = true;
-  pressed[k] = g.t;
   if (!g.practice && k === "Slash" && location.search.includes("qa")) {
     g.command = "/";
     return;
@@ -159,7 +234,7 @@ onkeydown = (e) => {
     return;
   }
   if (k === "KeyG") toss(g);
-  if (k === "KeyE" && target(g)?.type === "beacon") g.holding = g.t;
+  if (interactKey(k)) startAction(k, "interact");
   let phone = g.p.bag.find((a) => a.id === 8 && a.on);
   if (phone && k === "KeyR") phone.record = true;
   if (phone && k === "KeyT") phone.replay = g.t + 8;
@@ -172,14 +247,7 @@ onkeyup = (e) => {
   let k = e.code;
   if (k === "Space" && state === "play") exhale(g);
   key[k] = false;
-  if (k === "KeyE" && g) g.holding = null;
-  if (state === "play" && pressed[k] != null && ["KeyE", "KeyF"].includes(k))
-    act(
-      g,
-      g.t - pressed[k] > 0.6 && !(k === "KeyE" && target(g)?.type === "beacon"),
-      k === "KeyF",
-    );
-  delete pressed[k];
+  if (interactKey(k)) endAction(k);
 };
 function frame(ms) {
   requestAnimationFrame(frame);
@@ -193,11 +261,11 @@ function frame(ms) {
     acc -= dt;
     step(g);
     if (g.holding != null) {
-      if (!key.KeyE || target(g)?.type !== "beacon") g.holding = null;
+      if (!pending || !key[pending.button] || target(g)?.type !== "beacon")
+        cancelAction();
       else if (g.t - g.holding >= 5) {
         act(g, true);
-        delete pressed.KeyE;
-        g.holding = null;
+        cancelAction();
       }
     }
     quiet(g.p);
@@ -232,7 +300,7 @@ function frame(ms) {
   }
   renderer.domElement.style.opacity = clamp((g.t - 1.45) * 2);
 
-  drawHUD(g);
+  drawHUD(g, pending);
   frames++;
   if (ms - since > 2400) {
     fps = (frames * 1000) / (ms - since);

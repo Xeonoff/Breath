@@ -33,7 +33,7 @@ function noiseMap() {
   map.needsUpdate = true;
   return map;
 }
-const noise = noiseMap();
+export const noise = noiseMap();
 function contacts(w) {
   const canvas = document.createElement("canvas"),
     scale = 14;
@@ -102,9 +102,11 @@ export function surface(w, wall, floor) {
           `
    vec3 wp=plantPos;
    vec2 q=${wall ? "vec2(wp.x+wp.z,wp.y)" : "wp.xz"};
-   vec4 broad=texture2D(patina,q*.113);
-   vec4 chipped=texture2D(patina,q*.537+vec2(broad.g,broad.b)*.007);
-   vec4 dust=texture2D(patina,q*1.217);
+   // Warp large motifs independently of the rotated layers of fine wear.
+   vec2 drift=texture2D(patina,q*.031).rg-.5;
+   vec4 broad=texture2D(patina,q*.113+drift*vec2(.123,.057));
+   vec4 chipped=texture2D(patina,mat2(.466,.267,-.267,.466)*q+(broad.rg-.5)*.032);
+   vec4 dust=texture2D(patina,q*1.217+drift*.081);
    float fleck=dot(chipped,vec4(.29,.23,.27,.21))+.11*dust.a;
    float wet=smoothstep(.56,.79,broad.r*.46+broad.g*.27+chipped.r*.24+fleck*.12);
    float grain=.66+.47*(dust.a-.5)+.48*(fleck-.5)+.29*(broad.b-.5);
@@ -150,6 +152,66 @@ export function surface(w, wall, floor) {
    #include <normal_fragment_maps>
    normal=normalize(normal+vec3(dust.gb-.5,chipped.b-.5)*.205);
   `,
+        );
+  };
+  return m;
+}
+
+// Use world coordinates so wear continues across adjacent pieces instead
+// of stamping the same texture once on every plank and steel panel.
+export function decking(wood) {
+  const m = new T.MeshStandardMaterial({
+    color: wood ? 0x785337 : 0x465053,
+    metalness: wood ? 0.02 : 0.38,
+    roughness: wood ? 0.83 : 0.55,
+  });
+  m.customProgramCacheKey = () => (wood ? "boards" : "steel");
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.patina = { value: noise };
+    const vary = "varying vec2 deckPoint;\n";
+    shader.vertexShader =
+      vary +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `
+    deckPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xz;
+    #include <project_vertex>`,
+      );
+    shader.fragmentShader =
+      vary +
+      "uniform sampler2D patina;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+     vec2 q=deckPoint;
+     vec4 coarse=texture2D(patina,mat2(.125,.075,-.075,.125)*q);
+     vec4 detail=texture2D(patina,q*1.146+.1*coarse.rg);
+     float wear=coarse.g*.4+coarse.r*.32+.28*detail.g;
+     ${
+       wood
+         ? `
+     float board=floor(q.x*5.);
+     vec2 grainCoord=vec2(q.x*1.28+coarse.r*.16+coarse.g*.042,q.y*.107+board*.473);
+     vec4 grain=texture2D(patina,grainCoord);
+     float tone=fract(sin(board*17.863)*360.725);
+     diffuseColor.rgb*=.20+tone*.31+.31*grain.b+.27*grain.g+.33*wear+.22*detail.a;
+     diffuseColor.rgb*=1.-.33*smoothstep(.69,.85,grain.g*.7+detail.r*.3);
+     `
+         : `
+     float oxide=smoothstep(.65,.86,wear*.79+detail.b*.21);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.132,.043,.012),oxide);
+     diffuseColor.rgb*=.39+wear*.78+.32*detail.b+.16*detail.a;
+     `
+     }
+   `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+    #include <roughnessmap_fragment>
+    roughnessFactor=clamp(roughnessFactor+(wear-.5)*.38+.16*(detail.g-.5),.3,1.);
+   `,
         );
   };
   return m;

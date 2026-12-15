@@ -142,15 +142,14 @@ export const patches = {
   v9: ["Хор", 1370, 0.36, 6],
 };
 export function play(g, e) {
-  if (!ctx || e.channel !== "sound") return;
+  if (e.channel !== "sound") return;
   let p = g.p,
     d = dist(e, p),
     [name, f, len, count = 1, tone = 0] = patches[e.mat] || patches.stone;
   if (d > 24) return;
-  let side =
-      ((e.x - p.x) * Math.cos(p.yaw) - (e.z - p.z) * Math.sin(p.yaw)) /
-      (d || 1),
-    walls = d ? g.w.walls(p, e) : 0;
+  const side =
+    ((e.x - p.x) * Math.cos(p.yaw) - (e.z - p.z) * Math.sin(p.yaw)) /
+    (d || 1);
   if (options.subs && (e.loud >= 18 || e.kind) && e.mat !== "heart" && d < 18)
     g.caption = {
       text:
@@ -168,6 +167,8 @@ export function play(g, e) {
           : ""),
       end: g.t + 1.5,
     };
+  // Captions also work in browsers without Web Audio.
+  if (!ctx) return;
   if (
     (e.mat === "in" || e.mat === "out") &&
     !e.fake &&
@@ -177,6 +178,7 @@ export function play(g, e) {
     return;
   let dest = master;
   if (d > 0.01) {
+    const walls = g.w.walls(p, e);
     let spatial = ctx.createPanner();
     spatial.panningModel = "HRTF";
     spatial.positionX.value = side * d;

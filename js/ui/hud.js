@@ -6,7 +6,7 @@ import { target } from "../core/game.js";
 export const pad = (n) => String(Math.floor(n)).padStart(2, "0"),
   clock = (t) => pad(t / 3600) + ":" + pad((t / 60) % 60) + ":" + pad(t % 60);
 const hud = document.querySelector("#hud");
-hud.innerHTML = `<div class="osd"><b>PLAY ▶</b> <span id="time"></span> <strong>● REC</strong></div><div id="floor"></div><div id="aim">·</div><div id="prompt"></div><div id="subtitle"></div><div id="vitals"><canvas width="290" height="56"></canvas><div></div></div><div id="slots"></div><div id="overlay" hidden></div>`;
+hud.innerHTML = `<div class="osd"><b>PLAY ▶</b> <span id="time"></span> <strong>● REC</strong></div><div id="floor"></div><div id="aim">·</div><div id="prompt"><span></span><small></small></div><div id="subtitle"></div><div id="vitals"><canvas width="290" height="56"></canvas><div></div></div><div id="slots"></div><div id="overlay" hidden></div>`;
 let overlay = hud.querySelector("#overlay"),
   context = hud.querySelector("canvas").getContext("2d");
 export function inventory(g) {
@@ -26,7 +26,7 @@ export function inventory(g) {
     if (g.dossier != null) {
       const i = g.dossier,
         [name, sense, text, tip] = files[i];
-      overlay.innerHTML = `<article class="dossier"><small>КОМБИНАТ №9　　 ОТДЕЛ НАБЛЮДЕНИЙ　　 ДЕЛО ${pad(i + 1)}</small><hr><h1>${name.toUpperCase()}</h1><b>${sense}　 /　 ПЕРВАЯ ВСТРЕЧА · ЭТАЖ ${pad(g.seen[i])}</b><p>${text}</p><div>${tip}</div><hr><small>R　 ПРОСЛУШАТЬ　　 E　 ЗАКРЫТЬ</small></article>`;
+      overlay.innerHTML = `<article class="dossier"><small>КОМБИНАТ №9　　 ОТДЕЛ НАБЛЮДЕНИЙ　　 ДЕЛО ${pad(i + 1)}</small><hr><h1>${name.toUpperCase()}</h1><b>${sense}　 /　 ПЕРВАЯ ВСТРЕЧА · ЭТАЖ ${pad(g.seen[i])}</b><p>${text}</p><div>${tip}</div><hr><small>R　 ПРОСЛУШАТЬ　　 E / F　 ЗАКРЫТЬ</small></article>`;
       return;
     }
     overlay.innerHTML =
@@ -82,7 +82,7 @@ export function inventory(g) {
           : "")
       : "Пусто") +
     (g.darkWarning > g.t && !p.lit ? "　 Нужен свет для чтения" : "") +
-    "</p>↑ ↓ ← → выбор　 L левая рука　 F применить　 G бросить<br>1–4 быстрый выбор　 N архив　 P снимки (" +
+    "</p>↑ ↓ ← → выбор　 L левая рука　 ПКМ применить　 G бросить<br>1–4 быстрый выбор　 N архив　 P снимки (" +
     (g.photos?.length || 0) +
     ")　 Tab закрыть</section>";
 }
@@ -92,7 +92,7 @@ export function bagKey(g, k) {
   if (g.read) {
     if (k === "KeyR" && g.dossier != null)
       emit(g, p, "v" + g.dossier, 50, "Запись");
-    if (["KeyE", "Tab", "Escape"].includes(k)) {
+    if (["KeyE", "KeyF", "Tab", "Escape"].includes(k)) {
       g.read = null;
       g.dossier = null;
     }
@@ -124,9 +124,56 @@ export function bagKey(g, k) {
   if (dx && !g.action) p.slot = (p.slot + dx + n) % n;
   if (k === "KeyL" && lights.includes(p.bag[p.slot]?.id))
     p.left = p.left === p.slot ? -1 : p.slot;
-  return k !== "KeyF" && k !== "KeyG" && !k.startsWith("Digit");
+  return k !== "KeyG" && !k.startsWith("Digit");
 }
-export function drawHUD(g) {
+function alternative(g, obj, held) {
+  const a = obj?.a;
+  if (obj?.type === "item")
+    return a.exhibit ? "" : "Удерживать ЛКМ · взять тихо";
+  if (obj?.type === "hide") return "Удерживать E / F · тихо";
+  if (obj?.type === "door") {
+    if (held?.id === 29 && !a.oil) return "ПКМ · смазать петли";
+    if (held?.id === 30 && !a.tape) return "ПКМ · заклеить замок";
+    if (a.lock && !g.p.bag.some((o) => o.id === (a.lock === 1 ? 27 : 28)))
+      return "";
+    if (a.lock === 1) return "Удерживать E / F · тихий взлом, 8 с";
+    if (!a.oil && !a.tape) return "Удерживать E / F · тихо";
+  }
+  if (obj || !held) return "";
+  if (held.id === 2 && held.on) return "E / F · поставить";
+  if (held.id === 8 && held.on) return "R · запись　T · повтор";
+  if ([3, 6].includes(held.id) && held.on) return "G · бросить";
+  if (
+    held.id >= 15 &&
+    held.id <= 26 &&
+    ![19, 25].includes(held.id) &&
+    !held.open
+  )
+    return "Удерживать ПКМ · вскрыть тише";
+  return "";
+}
+function prompt(g, obj, held, full, alt) {
+  if (obj?.type === "item") {
+    if (obj.a.exhibit) return "ЛКМ · Взять образец — " + obj.name;
+    return (
+      "ЛКМ · " +
+      (g.p.lit || full || g.practice ? "Взять — " + obj.name : "Взять")
+    );
+  }
+  if (obj?.type === "beacon") return "Удерживать E / F · передача, 5 с";
+  if (
+    obj?.type === "door" &&
+    obj.a.lock &&
+    g.p.bag.some((o) => o.id === (obj.a.lock === 1 ? 27 : 28))
+  )
+    return obj.a.lock === 1 ? "E / F · Взломать" : "E / F · Открыть картой";
+  if (obj) return "E / F · " + obj.name;
+  if (held?.id === 2 && held.on) return "ПКМ · Задуть";
+  if (alt && held && !held.on) return "ПКМ · Вскрыть";
+  if (full && held) return "ПКМ · " + catalog[held.id].name;
+  return "";
+}
+export function drawHUD(g, pending) {
   let { p, t, w } = g;
   hud.hidden = t < 1.6;
   if (hud.hidden) return;
@@ -161,8 +208,18 @@ export function drawHUD(g) {
         ((Math.round((r * 4) / Math.PI) % 8) + 8) % 8
       ];
   }
+  const alt =
+    g.action || g.holding != null || g.until > t ? "" : alternative(g, obj, a);
+  const quiet =
+    pending &&
+    t - pending.start >= 0.6 &&
+    alt.startsWith("Удерживать") &&
+    pending.mode ===
+      (obj?.type === "item" ? "pickup" : obj ? "interact" : "use") &&
+    pending.obj?.a === obj?.a;
+  set("#prompt small", quiet ? "Тихо · отпустите кнопку" : alt);
   set(
-    "#prompt",
+    "#prompt span",
     g.holding != null
       ? "ПУСК　" + "▮".repeat(Math.round((t - g.holding) * 3))
       : g.action
@@ -178,14 +235,7 @@ export function drawHUD(g) {
           " с"
         : g.until > t
           ? g.notice
-          : obj && (full || !p.hidden)
-            ? (full ? "[E]　" : "") +
-              (full || p.lit || g.practice || obj.type !== "item"
-                ? obj.name
-                : "Взять")
-            : full && a
-              ? "[F]　" + catalog[a.id].name
-              : "",
+          : prompt(g, obj, a, full, alt),
   );
   set("#subtitle", options.subs && g.caption?.end > t ? g.caption.text : "");
   set(
