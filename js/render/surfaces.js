@@ -57,13 +57,13 @@ function contacts(w) {
     const a = w.point(w.start);
     c.fillRect(a.x + 0.45, a.z - 3.4, 0.56, 2.8);
   }
-  // Encode wet concrete and textile patches in the spare channels of the contact map.
+  // Only cloth needs a floor mask. Flooded areas use the same slab as dry ones.
   c.shadowBlur = 0;
   c.globalCompositeOperation = "multiply";
+  c.fillStyle = "#ffff00";
   for (let i = 0; i < w.grid.length; i++) {
-    if (![4, 6].includes(w.zone[i])) continue;
+    if (w.zone[i] !== 6) continue;
     const { x, z } = w.point(i);
-    c.fillStyle = w.zone[i] === 4 ? "#ff00ff" : "#ffff00";
     c.fillRect(x - 1, z - 1, 2, 2);
   }
   const tex = new T.CanvasTexture(canvas);
@@ -127,11 +127,8 @@ export function surface(w, wall, floor) {
        : `
      vec3 plan=texture2D(aoPlan,(wp.xz+1.+.19*(chipped.rg-.5))/span).rgb;
      float ao=plan.r;
-     float water=smoothstep(.2,.62,plan.r-plan.g)*step(wp.y,.1);
      float fabric=smoothstep(.2,.62,plan.r-plan.b)*step(wp.y,.1);
-     wet=max(wet,water);
      diffuseColor.rgb=mix(vec3(.213,.197,.168),vec3(.06,.066,.058),wet)*grain*ao;
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.025,.081,.097)*grain*ao,water);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.215,.05,.026)*grain*ao,fabric);
      wet*=1.-fabric;
      diffuseColor.rgb*=1.-.47*step(.795,fleck);

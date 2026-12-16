@@ -1,3 +1,4 @@
+import { storeItem, move } from "./inventory.js";
 import { attach } from "../world/grid.js";
 import { files } from "../data/files.js";
 import { illuminated } from "./light.js";
@@ -194,11 +195,16 @@ export function practiceAction(g, a) {
   }
   let id = a.id,
     index = p.bag.findIndex((x) => x.id === id);
-  if (index < 0 && p.bag.length >= (p.pack ? 14 : 10))
-    return message("Нет места · G бросить");
   if (id === 36 && p.pack) return message("Рюкзак уже надет");
-  p.slot = index < 0 ? p.bag.length : index;
-  p.bag[p.slot] = item(id);
+  const sample = p.bag[index];
+  const error = sample
+    ? move(p, sample, { area: "right" })
+    : storeItem(p, item(id));
+  if (error) return message(error);
+  if (sample) {
+    const { place, quick, autoQuick, returnTo } = sample;
+    p.bag[index] = { ...item(id), place, quick, autoQuick, returnTo };
+  }
   if (id === 11) trace(g, p, "uv", 100, 120);
   if (id === 15 || id === 16) {
     p.hp = 2;

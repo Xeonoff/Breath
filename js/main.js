@@ -5,6 +5,7 @@ import { illuminated } from "./core/light.js";
 import { key, events, options, reset, dt, clamp } from "./core/base.js";
 import {
   startAudio,
+  updateListener,
   play,
   quiet,
   pauseSound,
@@ -15,7 +16,9 @@ import { fresh, act, step, level, target } from "./core/game.js";
 import { save, restore } from "./world/grid.js";
 import { render, resize, renderer } from "./render/view.js";
 import { build, updateWorld } from "./render/world.js";
-import { drawHUD, bagKey } from "./ui/hud.js";
+import { drawHUD } from "./ui/hud.js";
+import { bagKey, hideInventory } from "./ui/inventory.js";
+import { active } from "./core/inventory.js";
 import { setupLights, visuals, capture } from "./render/loot.js";
 import { toss } from "./entities/loot.js";
 import { animate } from "./render/beasts.js";
@@ -45,7 +48,8 @@ const panel = document.querySelector("#screen"),
 const look = new MouseLook();
 async function lock() {
   const canvas = renderer.domElement;
-  if (state !== "play" || document.pointerLockElement === canvas) return;
+  if (state !== "play" || g.inv || document.pointerLockElement === canvas)
+    return;
   look.reset();
   try {
     try {
@@ -73,7 +77,20 @@ function begin(seed, load = false, practice = false) {
 
   resume();
 }
+function toggleBag(open) {
+  cancelAction();
+  reset();
+  look.reset();
+  g.inv = open;
+  if (open) document.exitPointerLock?.();
+  else {
+    hideInventory();
+    lock();
+  }
+}
 function resume() {
+  g.inv = false;
+  hideInventory();
   api.paused = false;
   renderer.domElement.style.opacity = g.t < 1.5 ? 0 : 1;
   muteVisible(false);
@@ -88,6 +105,7 @@ function resume() {
   lock();
 }
 function finish() {
+  hideInventory();
   state = g.end;
   reset();
   document.exitPointerLock?.();
@@ -107,6 +125,11 @@ function finish() {
 function pause() {
   if (state !== "play") return;
   cancelAction();
+  hideInventory();
+  g.inv = false;
+  g.read = null;
+  g.dossier = null;
+  g.photo = null;
   save(g);
   state = "pause";
   reset();
@@ -125,7 +148,8 @@ let lockedAt = -Infinity;
 document.onpointerlockchange = () => {
   lockedAt = performance.now();
   look.reset();
-  if (!document.pointerLockElement) pause();
+  if (!document.pointerLockElement && !g?.inv) pause();
+  else if (document.pointerLockElement && g?.inv) document.exitPointerLock();
 };
 renderer.domElement.onclick = lock;
 const interactKey = (k) => k === "KeyE" || k === "KeyF";
@@ -134,16 +158,9 @@ function cancelAction() {
   if (g) g.holding = null;
 }
 function startAction(button, mode) {
-  if (
-    pending ||
-    g.action ||
-    g.read ||
-    g.photo != null ||
-    (g.inv && mode !== "use")
-  )
-    return;
+  if (pending || g.action || g.read || g.photo != null || g.inv) return;
   const obj = target(g),
-    held = g.p.bag[g.p.slot];
+    held = active(g.p);
   if (mode === "pickup" && obj?.type !== "item") return;
   if (mode === "use" && !held) return;
   if (
@@ -163,7 +180,7 @@ function endAction(button) {
     g.read ||
     g.photo != null ||
     g.action ||
-    g.p.bag[g.p.slot] !== held
+    active(g.p) !== held
   )
     return;
   // Never transfer a held command to another target or to a different tool.
@@ -181,7 +198,11 @@ document.addEventListener("contextmenu", (e) => {
   if (state === "play") e.preventDefault();
 });
 document.addEventListener("mousedown", (e) => {
-  if (state !== "play" || document.pointerLockElement !== renderer.domElement)
+  if (
+    state !== "play" ||
+    g.inv ||
+    document.pointerLockElement !== renderer.domElement
+  )
     return;
   if (e.button !== 0 && e.button !== 2) return;
   e.preventDefault();
@@ -193,7 +214,11 @@ addEventListener("blur", () => {
   reset();
 });
 onmousemove = (e) => {
-  if (state !== "play" || document.pointerLockElement !== renderer.domElement)
+  if (
+    state !== "play" ||
+    g.inv ||
+    document.pointerLockElement !== renderer.domElement
+  )
     return;
   // Some browsers report the cursor recentering as a movement on entry.
   if (
@@ -218,9 +243,14 @@ onkeydown = (e) => {
     switchLights(g);
     return;
   }
-  if (k === "Tab" || k === "Escape" || k === "KeyG" || k.startsWith("Digit"))
+  if (
+    k === "Tab" ||
+    k === "Escape" ||
+    k === "KeyG" ||
+    /^(Digit|Numpad)\d$/.test(k)
+  )
     cancelAction();
-  if (bagKey(g, k)) return;
+  if (bagKey(g, k, e.shiftKey, toggleBag)) return;
   key[k] = true;
   if (!g.practice && k === "Slash" && location.search.includes("qa")) {
     g.command = "/";
@@ -240,8 +270,6 @@ onkeydown = (e) => {
   if (phone && k === "KeyT") phone.replay = g.t + 8;
   if (k === "Space") inhale(g);
   if (k === "Escape") pause();
-  if (!g.action && k.startsWith("Digit") && +k.at(-1) <= 4 && +k.at(-1) > 0)
-    g.p.slot = +k.at(-1) - 1;
 };
 onkeyup = (e) => {
   let k = e.code;
@@ -280,6 +308,7 @@ function frame(ms) {
     }
     events.length = 0;
   }
+  updateListener(g.p);
   if (world !== g.w) {
     world = g.w;
     build(g);

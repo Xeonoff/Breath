@@ -1,8 +1,16 @@
+import {
+  active,
+  move,
+  remove,
+  storeItem,
+  packFull,
+  unload,
+} from "../core/inventory.js";
 import { launch, fall } from "./fall.js";
 import { shape, surfaceY } from "../data/shapes.js";
 import { illuminated } from "../core/light.js";
 import { remember } from "../core/collection.js";
-import { catalog, lights, lore } from "../data/items.js";
+import { catalog, flashCharge, lights, lore } from "../data/items.js";
 import { emit, trace, dt, dist, dir, clamp, pos } from "../core/base.js";
 import { notice } from "../core/game.js";
 export function take(g, a, slow) {
@@ -21,11 +29,9 @@ export function take(g, a, slow) {
       "Архив",
     );
   } else {
-    if (p.bag.length >= (p.pack ? 14 : 10))
-      return notice(g, "Нет места · G бросить");
-    p.bag.push(a);
+    const error = storeItem(p, a);
+    if (error) return notice(g, error);
     remember(g, [a.id]);
-    p.slot = p.bag.length - 1;
     emit(g, p, catalog[a.id].mat, slow ? 5 : 12, "Подбор");
     g.stats.items++;
     if (a.nest) g.w.angry = true;
@@ -43,18 +49,10 @@ export function take(g, a, slow) {
   }
   g.w.items.splice(g.w.items.indexOf(a), 1);
 }
-function remove(p, a) {
-  let i = p.bag.indexOf(a);
-  if (i < 0) return;
-  p.bag.splice(i, 1);
-  if (p.left === i) p.left = -1;
-  else if (p.left > i) p.left--;
-  p.slot = clamp(p.slot, 0, Math.max(0, p.bag.length - 1));
-}
-export function toss(g, drop = false) {
-  let p = g.p,
-    a = p.bag[p.slot];
-  if (!a || g.action || p.hidden) return;
+export function toss(g, drop = false, a = active(g.p)) {
+  const p = g.p;
+  if (!a || !p.bag.includes(a) || g.action || p.hidden) return;
+  if (packFull(p, a)) return notice(g, unload);
   let d = dir(p);
   remove(p, a);
   if ([19, 31].includes(a.id)) a.on = false;
@@ -82,11 +80,8 @@ function burst(g, a) {
   trace(g, a, "smoke", 40, 90);
   a.spent = true;
 }
-export function use(g, slow, force, obj) {
-  let p = g.p,
-    w = g.w,
-    t = g.t,
-    a = p.bag[p.slot];
+export function use(g, slow, force, obj, a = active(g.p)) {
+  let { p, w, t } = g;
   if (
     !a ||
     (p.hidden && (!lights.includes(a.id) || p.cover?.phase !== "inside"))
@@ -102,7 +97,7 @@ export function use(g, slow, force, obj) {
       end: t + seconds,
       begin: t,
       still,
-      slot: p.slot,
+      slot: p.bag.indexOf(a),
       slow,
       next: t + 0.48,
     };
@@ -142,8 +137,6 @@ export function use(g, slow, force, obj) {
     else noise();
     a.on = !a.on;
     g.until = 0;
-    if (a.on && p.left !== p.slot && !p.bag[p.left]?.on) p.left = p.slot;
-    if (!a.on && p.left === p.slot) p.left = -1;
     if (id === 11 && a.on) noise("beep", 9);
     if (id === 3) noise("air", 15);
     if (id === 8 && a.on) emit(g, p, "plastic", 30, "Вибрация", "vibration");
@@ -180,14 +173,17 @@ export function use(g, slow, force, obj) {
     return notice(g, "Подойдите к стене");
   }
   if (id === 13) {
-    task("photo", 4);
+    task("photo", flashCharge);
     noise("beep");
     return;
   }
-  if (id === 19) {
-    a.on = !a.on;
+  if (id === 19 || id === 36) {
+    const area = id === 19 ? "mask" : "pack";
+    const error = move(p, a, { area });
+    if (error) return notice(g, error);
     noise();
-    return;
+    if (id === 36) noise("cloth", 40);
+    return notice(g, id === 19 ? "Маска надета" : "Рюкзак надет");
   }
   if (id >= 15 && id <= 26) {
     if (!a.open && id !== 25) {
@@ -248,13 +244,6 @@ export function use(g, slow, force, obj) {
     burst(g, p);
     remove(p, a);
     return;
-  }
-  if (id === 36 && !p.pack) {
-    noise();
-    noise("cloth", 40);
-    p.pack = true;
-    remove(p, a);
-    return notice(g, "Рюкзак надет");
   }
 }
 function finish(g, a) {
@@ -344,7 +333,8 @@ export function lootStep(g) {
           );
       }
     }
-    if (t >= b.end) {
+    // Accumulating 60 fixed ticks can land just short of a full second.
+    if (t + 1e-8 >= b.end) {
       if (b.type === "open") {
         a.open = true;
         if (id === 22) trace(g, p, "food", 90, 180, 5);

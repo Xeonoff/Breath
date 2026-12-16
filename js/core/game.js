@@ -1,3 +1,4 @@
+import { active } from "./inventory.js";
 import { flight } from "../world/stairs.js";
 import { bleedStep } from "../entities/bleeding.js";
 import { shelter, doorStep } from "../entities/cover.js";
@@ -73,7 +74,7 @@ export function act(g, slow, mode = "interact") {
     p = g.p,
     a = obj?.a;
   let has = (id) => p.bag.some((o) => o.id === id);
-  const held = p.bag[p.slot];
+  const held = active(p);
   if (mode === "use") {
     const tool =
       obj?.type === "door" &&

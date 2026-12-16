@@ -57,6 +57,8 @@ const shapes = [
 const cassette = box(103, 66, 14, 62);
 export const shape = (a) =>
   a.id === 37 && a.cassette ? cassette : shapes[a.id];
+// The phone screen and camera lens are modelled on local +Z.
+export const facesOut = (a) => a.id === 8 || a.id === 13;
 export function surfaceY(w, a) {
   const step = w.rise?.(a, true);
   if (step) return step;

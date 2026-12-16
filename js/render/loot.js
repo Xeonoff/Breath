@@ -43,7 +43,7 @@ function makeFlame() {
   );
 }
 import { model } from "./models.js";
-import { shape, placeItem } from "../data/shapes.js";
+import { facesOut, shape, placeItem } from "../data/shapes.js";
 import { restHeight } from "../entities/fall.js";
 export function setupLights() {
   drawBlood = bloodLayer(scene);
@@ -239,14 +239,22 @@ export function visuals(g) {
         const torch = [4, 5, 11].includes(id);
         const scale = Math.min(1.13, 0.185 / width, 0.39 / h);
         o.scale.setScalar(scale);
-        o.rotation.set(
-          torch ? -1.41 : -0.39,
-          -side * 0.29,
-          torch ? 0 : side * 0.11,
-          "YXZ",
-        );
+        if (id === 13) {
+          // Grip the side of the camera with its optical axis parallel to the view.
+          o.position.x -= side * 0.036;
+          o.position.y += 0.016;
+          o.rotation.set(0, 0, 0);
+        } else {
+          o.rotation.set(
+            torch ? -1.41 : -0.39,
+            -side * 0.29,
+            torch ? 0 : side * 0.11,
+            "YXZ",
+          );
+        }
         o.translateY(Math.min(0.079, h * 0.26) * scale);
         o.translateZ(-Math.max(0, d * scale * 0.38 - 0.017));
+        if (facesOut(a)) o.rotateY(Math.PI);
       } else {
         o.scale.setScalar(1);
         placeItem(o, w, a);

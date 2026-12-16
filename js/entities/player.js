@@ -1,6 +1,9 @@
 import { flight, rise } from "../world/stairs.js";
 import { coverStep } from "./cover.js";
 import { key, dt, clamp, emit, trace, dir } from "../core/base.js";
+export const breathLimit = 22,
+  rapidSeconds = 6,
+  maxRate = 32;
 export function surfaceAt(w, i) {
   if (w.grid[i] === 2) return "duct";
   switch (w.zone[i]) {
@@ -61,7 +64,7 @@ export function inhale(g) {
   if (p.pressedAt != null) return;
   if (p.releasedAt != null && p.previousPress != null) {
     const period = g.t - p.previousPress;
-    p.pace = clamp(60 / Math.max(period, 0.1), 12, 32);
+    p.pace = clamp(60 / Math.max(period, 0.1), 12, maxRate);
   } else p.pace = 12;
   p.pressedAt = g.t;
   p.manual = 3;
@@ -165,6 +168,15 @@ export function physiology(g) {
     const foot = emit(g, p, floor, sound, "Шаги");
     foot.gait = p.crouch ? "creep" : p.run ? "run" : "walk";
     foot.side = p.rightFoot ? 1 : -1;
+    if (floor === "water") {
+      const offset = foot.side * 0.105;
+      w.splash?.(
+        p.x + offset * Math.cos(p.yaw),
+        p.z - offset * Math.sin(p.yaw),
+        p.run ? 0.19 : 0.14,
+        p.crouch ? 0.19 : p.run ? 1.65 : 0.79,
+      );
+    }
     if (p.run) {
       emit(g, p, "air", 43, "", "air");
       if (zone !== 6) emit(g, p, "stone", 55, "", "vibration");
@@ -238,9 +250,9 @@ export function physiology(g) {
       : 12 + ((p.pace ?? 12) - 12) * clamp((3.2 - age) / 1.6);
   p.rate += (wanted - p.rate) * (1 - Math.exp(-dt * 2.4));
   if (Math.abs(p.rate - 12) < 0.001) p.rate = 12;
-  if (p.rate > 22) {
+  if (p.rate > breathLimit) {
     p.rapid += dt;
-    if (p.rapid >= 6) {
+    if (p.rapid >= rapidSeconds) {
       p.dizzy = 5;
       p.rapid = 0;
     }
@@ -296,13 +308,7 @@ export function physiology(g) {
   p.volume = (10 + Math.max(0, p.rate - 12) * 3.33) * (mask ? 0.7 : 1);
   const phase = p.hold || Math.abs(p.flow) < 0.025 ? 0 : Math.sign(p.flow);
   if (phase && (p.lastPhase !== phase || t >= p.nextAir)) {
-    emit(
-      g,
-      p,
-      phase > 0 ? "in" : "out",
-      p.volume,
-      p.rate > 22 ? "Частое дыхание" : "",
-    );
+    emit(g, p, phase > 0 ? "in" : "out", p.volume);
     p.nextAir = t + 0.5;
   }
   p.lastPhase = phase;

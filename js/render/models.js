@@ -278,7 +278,13 @@ export function model(a, parent) {
         root.userData.screen = screen.material;
         slab(iron, 0, 140, 7, 16, 2, 1);
         lens(rubber, 5, 0, 8, 7);
-        lens(black, 6, -25, 132, -6);
+        // Rear lens bezel, glass and flash window face the holder.
+        lens(tin, 6.7, -25, 132, -5.8, 1.4);
+        lens(black, 5.6, -25, 132, -6.6, 0.8);
+        lens(0x263542, 3.2, -25, 132, -7, 0.4);
+        lens(cream, 2.4, -13, 132, -5.6, 0.6);
+        slab(rubber, 0, 120, -5.6, 70, 0.8, 0.4);
+        slab(rubber, 0, 17, -5.6, 70, 0.8, 0.4);
         slab(cream, 0, 2, 6, 11, 1, 1);
       } else {
         for (let j = -1.5; j < 2; j++) lens(green, 1.5, j * 7, 107, 13);
@@ -313,6 +319,17 @@ export function model(a, parent) {
       slab(cream, -37, 111, 35, 50, 14, 2);
       slab(black, 49, 108, 31, 30, 25, 6, 4);
       lens(0x4c6066, 8, 49, 108, 35);
+      // The rear eyepiece is coaxial with the small front finder.
+      slab(rubber, 49, 108, -52, 33, 25, 6, 5);
+      slab(black, 49, 108, -55, 24, 17, 3, 3);
+      slab(0x49606b, 49, 108, -56.6, 17, 11, 1, 2);
+      slab(black, 0, 57, -52, 132, 72, 2, 5);
+      slab(rubber, 0, 57, -53, 128, 68, 1.5, 4);
+      slab(iron, 0, 89, -54, 53, 2, 1);
+      for (let x = 33; x <= 54; x += 3)
+        slab(black, x, 54, -54, 1.4, 38, 1);
+      lens(black, 5, -52, 112, -51);
+      lens(red, 3.3, -52, 112, -52);
       for (let i = 0; i < 4; i++)
         slab([red, brass, green, iron][i], -53 + i * 6, 39, 30, 6, 14, 2);
       break;

@@ -92,8 +92,7 @@ body > canvas {
   font-size: 14px;
   text-shadow: none;
 }
-#slots span,
-.grid div {
+#slots span {
   padding: 10px;
   background: #101818bc;
   border: 1px solid #414441;
@@ -110,13 +109,6 @@ body > canvas {
   place-items: center;
   text-shadow: none;
 }
-#overlay section {
-  width: min(660px, 94vw);
-  padding: clamp(12px, 3vh, 32px);
-  font-size: clamp(12px, 1.9vh, 16px);
-  letter-spacing: 0.025em;
-}
-#overlay section,
 #overlay article {
   max-height: 94vh;
   overflow: auto;
@@ -144,17 +136,6 @@ article p {
 }
 article img {
   width: 100%;
-}
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-}
-.grid div {
-  padding: 5px;
-}
-section p {
-  color: #ff9e2c;
 }
 [hidden] {
   display: none !important;
@@ -197,7 +178,7 @@ section p {
   display: none;
 }
 .quiet #vitals {
-  opacity: 0;
+  opacity: 0.74;
   color: #cfbca5;
   transition: opacity 0.55s;
 }

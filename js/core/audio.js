@@ -141,30 +141,61 @@ export const patches = {
   v8: ["Бряцание", 1810, 0.18, 4, 2],
   v9: ["Хор", 1370, 0.36, 6],
 };
+// Sound events are on the world's XZ plane. Moving the listener also
+// reorients sounds already playing, including scheduled parts of a cue.
+export function updateListener(p) {
+  const listener = ctx?.listener;
+  if (!listener) return;
+  const x = Math.sin(p.yaw),
+    z = Math.cos(p.yaw),
+    tilt = Math.sin(p.pitch),
+    flat = Math.cos(p.pitch);
+  if (!listener.forwardX) {
+    listener.setPosition(p.x, 0, p.z);
+    listener.setOrientation(
+      -x * flat,
+      tilt,
+      -z * flat,
+      x * tilt,
+      flat,
+      z * tilt,
+    );
+    return;
+  }
+  listener.positionX.value = p.x;
+  listener.positionZ.value = p.z;
+  listener.forwardX.value = -x * flat;
+  listener.forwardY.value = tilt;
+  listener.forwardZ.value = -z * flat;
+  listener.upX.value = x * tilt;
+  listener.upY.value = flat;
+  listener.upZ.value = z * tilt;
+}
+export function captionText({ caption, p, t }) {
+  if (!options.subs || !caption || caption.end <= t) return "";
+  const { text, source } = caption;
+  if (!source) return text;
+  const dx = source.x - p.x,
+    dz = source.z - p.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= 1) return text;
+  const x = Math.sin(p.yaw),
+    z = Math.cos(p.yaw);
+  const side = (dx * z - dz * x) / d;
+  if (side < -0.32) return text + "  ◀ слева";
+  if (side > 0.32) return text + "  справа ▶";
+  return text + (dx * x + dz * z > 0 ? "  ↓ сзади" : "  ↑ впереди");
+}
 export function play(g, e) {
   if (e.channel !== "sound") return;
   let p = g.p,
     d = dist(e, p),
     [name, f, len, count = 1, tone = 0] = patches[e.mat] || patches.stone;
   if (d > 24) return;
-  const side =
-    ((e.x - p.x) * Math.cos(p.yaw) - (e.z - p.z) * Math.sin(p.yaw)) /
-    (d || 1);
   if (options.subs && (e.loud >= 18 || e.kind) && e.mat !== "heart" && d < 18)
     g.caption = {
-      text:
-        name +
-        (e.kind && e.kind !== name ? " · " + e.kind : "") +
-        (d > 1
-          ? side < -0.32
-            ? "  ◀ слева"
-            : side > 0.32
-              ? "  справа ▶"
-              : (e.x - p.x) * Math.sin(p.yaw) + (e.z - p.z) * Math.cos(p.yaw) >
-                  0
-                ? "  ↓ сзади"
-                : "  ↑ впереди"
-          : ""),
+      text: name + (e.kind && e.kind !== name ? " · " + e.kind : ""),
+      source: d > 0.01 ? { x: e.x, z: e.z } : null,
       end: g.t + 1.5,
     };
   // Captions also work in browsers without Web Audio.
@@ -181,9 +212,8 @@ export function play(g, e) {
     const walls = g.w.walls(p, e);
     let spatial = ctx.createPanner();
     spatial.panningModel = "HRTF";
-    spatial.positionX.value = side * d;
-    spatial.positionZ.value =
-      (e.x - p.x) * Math.sin(p.yaw) + (e.z - p.z) * Math.cos(p.yaw);
+    spatial.positionX.value = e.x;
+    spatial.positionZ.value = e.z;
     spatial.rolloffFactor = 0.34;
     let low = ctx.createBiquadFilter();
     low.frequency.value =

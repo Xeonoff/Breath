@@ -1,3 +1,4 @@
+import { organise } from "../core/inventory.js";
 import { stairways, ductHalf } from "./stairs.js";
 import { doorHits } from "../entities/cover.js";
 import { random, dist, clamp } from "../core/base.js";
@@ -275,7 +276,15 @@ export function save(g) {
   try {
     localStorage.setItem(
       "inhale",
-      JSON.stringify({ ...g, action: null, caption: null }),
+      JSON.stringify({
+        ...g,
+        inv: false,
+        photo: null,
+        read: null,
+        dossier: null,
+        action: null,
+        caption: null,
+      }),
     );
   } catch {
     g.notice = "Память заполнена";
@@ -293,6 +302,9 @@ export function restore() {
     }
     attach(w);
     const p = g.p;
+    g.inv = false;
+    g.photo = null;
+    organise(p);
     if (w.vent(p)) {
       const cx = 2 * Math.round(p.x / 2),
         limit = ductHalf - 0.225;

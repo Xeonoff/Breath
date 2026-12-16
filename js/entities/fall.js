@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "../../vendor/three.module.min.js";
 import { dt } from "../core/base.js";
-import { shape, surfaceY } from "../data/shapes.js";
+import { facesOut, shape, surfaceY } from "../data/shapes.js";
 
 const up = new Vector3(0, 1, 0),
   right = new Vector3(1, 0, 0),
@@ -13,7 +13,8 @@ export function launch(a, p, d) {
   const horizontal = speed * Math.cos(p.pitch);
   const q = new Quaternion()
     .setFromAxisAngle(up, p.yaw)
-    .multiply(increment.setFromAxisAngle(right, -0.36));
+    .multiply(increment.setFromAxisAngle(right, a.id === 13 ? p.pitch : -0.36));
+  if (facesOut(a)) q.multiply(increment.setFromAxisAngle(up, Math.PI));
   a.attitude = q.toArray();
   const turn = 8 / (0.74 + Math.sqrt(s.mass));
   a.flight = {
@@ -189,6 +190,15 @@ export function fall(w, a) {
         mu,
       );
       impact = Math.max(impact, hit);
+      if (!desk && zone === 4 && hit > 0.72) {
+        const radius = Math.min(0.25, 0.085 + 0.12 * Math.sqrt(s.mass));
+        w.splash?.(
+          a.x,
+          a.z,
+          radius,
+          Math.min(2.4, hit * (0.13 + 0.22 * Math.sqrt(s.mass))),
+        );
+      }
       // Distributed contact dissipates angular energy and rolling resistance.
       const rolling =
         s.kind === "ball" || (s.kind === "round" && Math.abs(local.y) < 0.06);

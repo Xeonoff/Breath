@@ -1,6 +1,7 @@
 import { duct, landings, doorModel, crate } from "./fittings.js";
 import { plant } from "./plant.js";
-import { surface, decking } from "./surfaces.js";
+import { surface, decking, noise } from "./surfaces.js";
+import { flood } from "./flood.js";
 import { construct, lightBasement } from "./basement.js";
 import * as T from "three";
 import { scene, camera } from "./view.js";
@@ -176,7 +177,12 @@ function pack(root) {
   }
 }
 export const nodes = new Map();
+let water;
 export function clean(root = scene) {
+  if (root === scene) {
+    water?.dispose();
+    water = null;
+  }
   let list = new Set();
   root.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
@@ -202,6 +208,7 @@ export function build(g) {
     faces = new Map(),
     pipes = new Map();
   const up = new T.Vector3(0, 1, 0);
+  water = flood(w, scene, noise);
   function rod(c, a, b, d) {
     const dir = new T.Vector3(...b).sub(new T.Vector3(...a));
     dummy.position.set(...a).addScaledVector(dir, 0.5);
@@ -534,6 +541,7 @@ export function build(g) {
   }
 }
 export function updateWorld(g) {
+  water.update(g);
   if (g.practice) lightBasement(g);
   if (g.w.arrival) {
     const leaf = nodes.get(g.w.arrival),
