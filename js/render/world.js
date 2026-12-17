@@ -1,3 +1,5 @@
+import { repairs } from "./repairs.js";
+import { floorPlan } from "../world/floor.js";
 import { duct, landings, doorModel, crate } from "./fittings.js";
 import { plant } from "./plant.js";
 import { surface, decking, noise } from "./surfaces.js";
@@ -265,7 +267,9 @@ export function build(g) {
     paint = 0x355b53;
   const wall = surface(w, true, g.floor),
     slab = surface(w, false, g.floor);
-  let boards, steelDeck;
+  const {service}=floorPlan(w);
+  let steelDeck;
+  repairs(w,scene);
   block(slab, n - 1, -0.082, n - 1, n * 2, 0.164, n * 2);
   if (!w.top) {
     // The last column is solid masonry except where the stair cores penetrate it.
@@ -274,21 +278,8 @@ export function build(g) {
   }
   for (let i = 0; i < n * n; i++) {
     const { x, z } = w.point(i);
-    if (w.grid[i] === 0 && w.zone[i] === 2) {
-      for (let k = 0; k < 10; k++) {
-        block(
-          (boards ??= decking(true)),
-          x - 0.9 + k * 0.2,
-          0.006,
-          z,
-          0.196,
-          0.012,
-          2,
-        );
-      }
-    }
-    if ((w.grid[i] === 0 && w.zone[i] === 0) || w.grid[i] === 2) {
-      block((steelDeck ??= decking(false)), x, 0.003, z, 2, 0.006, 2);
+    if (service.has(i) || w.grid[i] === 2) {
+      block((steelDeck ??= decking()), x, 0.003, z, 2, 0.006, 2);
       for (let dx of [-0.84, 0.84]) {
         block(iron, x + dx, 0.009, z, 0.055, 0.012, 2);
         for (let dz of [-0.78, 0, 0.78])

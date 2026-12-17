@@ -1,12 +1,13 @@
 import { flight, rise } from "../world/stairs.js";
+import { floorZone } from "../world/floor.js";
 import { coverStep } from "./cover.js";
 import { key, dt, clamp, emit, trace, dir } from "../core/base.js";
 export const breathLimit = 22,
   rapidSeconds = 6,
   maxRate = 32;
-export function surfaceAt(w, i) {
+export function surfaceAt(w, i, zone = w.zone[i]) {
   if (w.grid[i] === 2) return "duct";
-  switch (w.zone[i]) {
+  switch (zone) {
     case 0:
       return "metal";
     case 2:
@@ -145,8 +146,7 @@ export function physiology(g) {
   p.moving = moved > 0;
   p.steps += moved;
   p.distance += moved;
-  let zone = w.zone[w.index(p)],
-    metal = p.bag.filter((i) => i.metal).length;
+  const metal = p.bag.filter((i) => i.metal).length;
   const stride =
     (climbing
       ? p.run
@@ -162,7 +162,8 @@ export function physiology(g) {
   if (p.moving && p.steps >= stride) {
     p.steps = Math.min(p.steps - stride, stride * 0.38);
     p.rightFoot = !p.rightFoot;
-    const floor = surfaceAt(w, w.index(p));
+    const zone = floorZone(w, p);
+    const floor = surfaceAt(w, w.index(p), zone);
     const sound =
       (p.crouch ? 6 : p.run ? 55 : 18) + (zone === 4 ? 12 : zone === 0 ? 8 : 0);
     const foot = emit(g, p, floor, sound, "Шаги");
@@ -319,7 +320,7 @@ export function physiology(g) {
       g,
       p,
       "heat",
-      zone === 4 ? 2 : Math.min(90, prev + (p.tea > t ? 12 : 4)),
+      w.zone[w.index(p)] === 4 ? 2 : Math.min(90, prev + (p.tea > t ? 12 : 4)),
       45,
     );
     if (p.bleed) trace(g, p, "blood", 85, 300);

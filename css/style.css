@@ -1,3 +1,14 @@
+@font-face {
+  font-family: "Kombinat 09";
+  src: url("./kombinat.woff?v=0918e") format("woff");
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --mark: "Kombinat 09", "Bahnschrift Condensed", "Arial Narrow", sans-serif;
+  --body-face: "Bahnschrift", "Segoe UI", Arial, sans-serif;
+  --technical: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+}
 * {
   box-sizing: border-box;
 }
@@ -203,4 +214,45 @@ article img {
 }
 .quiet #subtitle {
   color: #d1d1c9;
+}
+.rail-view {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.rail-view::-webkit-scrollbar {
+  display: none;
+}
+.scroll-rail {
+  position: absolute;
+  z-index: 9;
+  width: 13px;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  background: linear-gradient(
+    90deg,
+    transparent 4px,
+    #080b0b 4px 9px,
+    transparent 9px
+  );
+}
+.scroll-rail i {
+  display: block;
+  width: 9px;
+  margin-left: 2px;
+  background:
+    repeating-linear-gradient(0deg, #312719 0 1px, transparent 1px 3px) center /
+      100% 10px no-repeat,
+    linear-gradient(90deg, #d4a762, #9d713b);
+  box-shadow:
+    inset 0 1px #ffdfac,
+    0 1px 4px #000;
+  cursor: grab;
+}
+.scroll-rail:hover i {
+  background-color: #ffb65f;
+  filter: brightness(1.24);
+}
+.scroll-rail:active i {
+  cursor: grabbing;
 }

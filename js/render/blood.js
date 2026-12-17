@@ -1,6 +1,7 @@
 import * as T from "three";
 import { random } from "../core/base.js";
 import { surfaceY } from "../data/shapes.js";
+import { floorZone } from "../world/floor.js";
 import { stainLife } from "../entities/bleeding.js";
 import { noise } from "./surfaces.js";
 
@@ -151,7 +152,7 @@ export function bloodLayer(scene) {
       const a = near[i],
         r = random(a.seed),
         angle = a.angle;
-      const zone = w.grid[w.index(a)] === 2 ? 0 : w.zone[w.index(a)];
+      const zone = w.grid[w.index(a)] === 2 ? 0 : floorZone(w, a);
       const porous =
         zone === 6 ? 1 : zone === 2 ? 0.66 : zone === 0 ? 0.08 : 0.48;
       const radius = a.radius * (0.95 + porous * 0.18);

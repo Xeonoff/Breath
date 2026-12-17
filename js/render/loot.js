@@ -43,7 +43,7 @@ function makeFlame() {
   );
 }
 import { model } from "./models.js";
-import { facesOut, shape, placeItem } from "../data/shapes.js";
+import { facesOut, shape, placeItem, surfaceY } from "../data/shapes.js";
 import { restHeight } from "../entities/fall.js";
 export function setupLights() {
   drawBlood = bloodLayer(scene);
@@ -317,13 +317,16 @@ export function visuals(g) {
       let a = w.point(+i),
         d = dist(p, a);
       if (d > 8) continue;
-      if (row.uv && d < 2 && underUV({ x: a.x, z: a.z - 0.29 }, 0.026)) {
-        fx(uvMat, a.x, 0.026, a.z - 0.24, 0.19, 0.025, 0.155);
+      if (row.uv && d < 2) {
+        const at = { x: a.x, z: a.z - 0.29 };
+        const y = surfaceY(w, at) + 0.026;
+        if (!underUV(at, y)) continue;
+        fx(uvMat, a.x, y, a.z - 0.24, 0.19, 0.025, 0.155);
         for (let j = 0; j < 4; j++)
           fx(
             uvMat,
             a.x + (j - 1.5) * 0.05,
-            0.027,
+            y + 0.001,
             a.z - 0.38 + Math.abs(1.5 - j) * 0.025,
             0.032,
             0.019,
@@ -377,7 +380,7 @@ export function visuals(g) {
       fx(
         thread,
         (a.x + b.x) / 2,
-        w.rise(a, true) + 0.036,
+        surfaceY(w, a) + 0.036,
         (a.z + b.z) / 2,
         0.027,
         0.018,

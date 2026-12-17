@@ -6,10 +6,10 @@
   /><title>ВДОХ • Комбинат №9</title
   ><link rel="icon" href="data:," /><link
     rel="stylesheet"
-    href="css/style.css?v=0916e"
+    href="css/style.css?v=0918e"
   />
-  <link rel="stylesheet" href="css/menu.css?v=0916e" />
-  <link rel="stylesheet" href="css/inventory.css?v=0916e" />
+  <link rel="stylesheet" href="css/menu.css?v=0918e" />
+  <link rel="stylesheet" href="css/inventory.css?v=0918e" />
   <body>
     <div id="hud" hidden></div>
     <div id="screen"></div>
@@ -24,15 +24,15 @@
         core: "audio base collection foley game inventory light look target timbres",
         data: "files items shapes",
         entities: "bleeding cover fall loot monsters player",
-        render: "basement beasts blood loot models icons fittings flood plant surfaces view water world",
-        ui: "hud inventory menu tape",
-        world: "grid stairs",
+        render: "basement beasts blood loot models icons fittings flood plant repairs surfaces view water world",
+        ui: "hud instruments inventory menu scroll tape",
+        world: "floor grid stairs",
       };
       const versions = {};
       for (const [dir, names] of Object.entries(modules)) {
         for (const name of names.split(" ")) {
           const path = "./js/" + (dir ? dir + "/" : "") + name + ".js";
-          versions[path] = path + "?v=0916e";
+          versions[path] = path + "?v=0918e";
         }
       }
       map.textContent = JSON.stringify({
@@ -47,6 +47,6 @@
       });
       document.head.append(map);
     </script>
-    <script type="module" src="js/main.js?v=0916e"></script>
+    <script type="module" src="js/main.js?v=0918e"></script>
   </body>
 </html>

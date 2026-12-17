@@ -1,3 +1,4 @@
+import { floorPlan } from "../world/floor.js";
 import * as T from "three";
 import { random } from "../core/base.js";
 
@@ -56,6 +57,17 @@ function contacts(w) {
   if (w.bench) {
     const a = w.point(w.start);
     c.fillRect(a.x + 0.45, a.z - 3.4, 0.56, 2.8);
+  }
+  // Contact shadows follow the repair instead of the two-metre map tiles.
+  for (const p of floorPlan(w).patches) {
+    c.fillStyle = p.boards ? "#343434" : "#929292";
+    c.shadowBlur = 3;
+    for (const points of p.boards ? p.boards.map((b) => b.outline) : [p.rim]) {
+      c.beginPath();
+      for (const [x, z] of points) c.lineTo(x, z);
+      c.closePath();
+      c.fill();
+    }
   }
   // Only cloth needs a floor mask. Flooded areas use the same slab as dry ones.
   c.shadowBlur = 0;
@@ -156,13 +168,13 @@ export function surface(w, wall, floor) {
 
 // Use world coordinates so wear continues across adjacent pieces instead
 // of stamping the same texture once on every plank and steel panel.
-export function decking(wood) {
+export function decking() {
   const m = new T.MeshStandardMaterial({
-    color: wood ? 0x785337 : 0x465053,
-    metalness: wood ? 0.02 : 0.38,
-    roughness: wood ? 0.83 : 0.55,
+    color: 0x465053,
+    metalness: 0.38,
+    roughness: 0.55,
   });
-  m.customProgramCacheKey = () => (wood ? "boards" : "steel");
+  m.customProgramCacheKey = () => "steel";
   m.onBeforeCompile = (shader) => {
     shader.uniforms.patina = { value: noise };
     const vary = "varying vec2 deckPoint;\n";
@@ -185,22 +197,9 @@ export function decking(wood) {
      vec4 coarse=texture2D(patina,mat2(.125,.075,-.075,.125)*q);
      vec4 detail=texture2D(patina,q*1.146+.1*coarse.rg);
      float wear=coarse.g*.4+coarse.r*.32+.28*detail.g;
-     ${
-       wood
-         ? `
-     float board=floor(q.x*5.);
-     vec2 grainCoord=vec2(q.x*1.28+coarse.r*.16+coarse.g*.042,q.y*.107+board*.473);
-     vec4 grain=texture2D(patina,grainCoord);
-     float tone=fract(sin(board*17.863)*360.725);
-     diffuseColor.rgb*=.20+tone*.31+.31*grain.b+.27*grain.g+.33*wear+.22*detail.a;
-     diffuseColor.rgb*=1.-.33*smoothstep(.69,.85,grain.g*.7+detail.r*.3);
-     `
-         : `
      float oxide=smoothstep(.65,.86,wear*.79+detail.b*.21);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.132,.043,.012),oxide);
      diffuseColor.rgb*=.39+wear*.78+.32*detail.b+.16*detail.a;
-     `
-     }
    `,
         )
         .replace(
@@ -209,6 +208,112 @@ export function decking(wood) {
     #include <roughnessmap_fragment>
     roughnessFactor=clamp(roughnessFactor+(wear-.5)*.38+.16*(detail.g-.5),.3,1.);
    `,
+        );
+  };
+  return m;
+}
+
+// Batched geometry supplies the face tint and local fibre direction.
+export function repairMaterial(type) {
+  const steel = type === "steel";
+  const m = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: steel ? 0.54 : 0.86,
+    metalness: steel ? 0.34 : 0,
+  });
+  m.customProgramCacheKey = () => "repair-" + type;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.patina = { value: noise };
+    const varying = "varying vec2 worldXZ,cutUV;\n";
+    shader.vertexShader =
+      varying +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `
+      #include <begin_vertex>
+      worldXZ=position.xz;
+      cutUV=uv;
+    `,
+      );
+    const finish = {
+      wood: `
+        vec2 st=cutUV*vec2(1.47,.087);
+        vec2 burl=fract(cutUV*vec2(3.2,.82)+age.r*.13)-.5;
+        float knot=length(burl*vec2(1.,1.83));
+        float curl=1.-smoothstep(.01,.29,knot);
+        st.x+=age.r*.145+age.g*.051+.012*age.b-burl.x*curl*.66;
+        vec4 fibre=texture2D(patina,st);
+        vec4 splinter=texture2D(patina,st*vec2(1.99,2.77));
+        float lines=dot(fibre,vec4(.15,.43,.32,.1));
+        float cut=smoothstep(.64,.81,lines+.12*splinter.g);
+        float dry=smoothstep(.39,.8,.58*age.r+.42*age.g);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.145,.122),dry*.74);
+        float core=(1.-smoothstep(.03,.095,knot))*(.5+.34*age.g);
+        float split=smoothstep(.71,.95,splinter.g*.71+fibre.b*.29);
+        diffuseColor.rgb*=max(.15,.16+.71*lines+.62*splinter.b+.22*grain.a-.47*cut-core-.45*split);
+        relief+=.0008*(lines+splinter.g-cut);
+      `,
+      steel: `
+        // Rolled alternating lozenges fade with distance rather than aliasing.
+        vec2 cell=cutUV/.079;
+        vec2 uv=fract(cell)-.5;
+        uv.x*=mod(floor(cell.x)+floor(cell.y),2.)*2.-1.;
+        vec2 axis=abs(vec2(uv.x+uv.y,uv.x-uv.y));
+        float stamp=axis.x*1.14+axis.y*4.85;
+        float aa=clamp(.47*fwidth(stamp),.015,.82);
+        float rib=(1.-smoothstep(.88-aa,.88+aa,stamp))*(1.-smoothstep(.1,.46,length(fwidth(cell))));
+        float rust=smoothstep(.54,.72,.36*age.r+.41*age.g+.23*grain.b);
+        // A single corroded lap joint emerges from under the broken edge.
+        float seam=abs(cutUV.x)+.004*(grain.b-.5);
+        float joint=1.-smoothstep(.002,.009,seam);
+        float strip=1.-smoothstep(.049,.053,seam);
+        float bolt=length(vec2(cutUV.x-.026,mod(cutUV.y,.38)-.19));
+        float head=1.-smoothstep(.01,.014,bolt);
+        float pit=1.-smoothstep(.011,.026,bolt);
+        rib*=1.-strip;
+        rust=max(rust, (.25+.57*grain.g)*(1.-smoothstep(.028,.095,seam)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.152,.054,.018),rust*.91);
+        diffuseColor.rgb*=.44+.47*age.b+.29*grain.g+.23*grain.a+.4*rib;
+        diffuseColor.rgb*=1.-.84*joint-.23*strip-.56*pit+head;
+        roughShift=.27*rust-.16*rib;
+        relief+=rib*.0022+strip*.003-.004*joint+.005*head;
+      `,
+      stone: `
+        diffuseColor.rgb*=.27+.54*grain.b+.64*grain.a+.24*age.g;
+        relief+=.001*grain.g;
+      `,
+    }[type];
+    shader.fragmentShader =
+      varying +
+      "uniform sampler2D patina;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+        vec4 age=texture2D(patina,worldXZ*.161);
+        vec4 grain=texture2D(patina,worldXZ*.94+(age.rg-.5)*.083);
+        float roughShift=.14*(grain.g-.5);
+        float relief=.00044*grain.b;
+        ${finish}
+      `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+roughShift,.28,1.);
+      `,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+        #include <normal_fragment_maps>
+        vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition);
+        vec3 rx=cross(dy,normal), ry=cross(normal,dx);
+        float det=dot(dx,rx);
+        normal=normalize(normal-sign(det)*(dFdx(relief)*rx+dFdy(relief)*ry)/max(abs(det),.0000001));
+      `,
         );
   };
   return m;

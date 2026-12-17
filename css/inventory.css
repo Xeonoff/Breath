@@ -75,7 +75,7 @@
 }
 #overlay {
   pointer-events: auto;
-  background: radial-gradient(ellipse, #06101088, #030708ed);
+  background: radial-gradient(ellipse, #08110f22, #06100e40);
   letter-spacing: normal;
   color: #e3ddcf;
 }
@@ -97,20 +97,19 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 0 var(--pad);
   border: 1px solid #525953;
-  background: linear-gradient(115deg, #212827, #121717 72%), #181e1c;
+  background: linear-gradient(115deg, #202926f7, #101615f5 72%);
   box-shadow:
-    0 24px 96px #000c,
+    0 12px 34px #0006,
     0 0 0 4px #0e1212,
     inset 0 1px #ffffff18;
   font:
-    clamp(13px, min(1.35vw, 1.95vh), 17px)/1.35 Arial,
+    clamp(13px, min(1.35vw, 1.95vh), 17px)/1.35 var(--body-face),
     sans-serif;
   user-select: none;
 }
 .kit-body {
   overflow: auto;
-  scrollbar-color: #78634a #1b2221;
-  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 .kit:before {
   content: "";
@@ -139,11 +138,12 @@
 .kit nav button {
   gap: 0.65em;
   height: 100%;
-  font-size: 1.04em;
+  font-family: var(--mark);
+  font-size: 1.25em;
   text-transform: uppercase;
   letter-spacing: 0.068em;
   color: var(--faint);
-  font-weight: bold;
+  font-weight: 400;
   position: relative;
 }
 .kit nav button[aria-pressed="true"] {
@@ -209,11 +209,11 @@
 }
 .inv-label {
   color: #c7cfc7;
-  font-size: 0.95em;
+  font: 1.13em/1.1 var(--mark);
   text-transform: uppercase;
   letter-spacing: 0.09em;
   gap: 0.57em;
-  height: 2.5em;
+  height: 2.1em;
 }
 .inv-label svg {
   color: var(--cool);
@@ -511,10 +511,9 @@
   color: #58635a;
 }
 .kit h2 {
-  font:
-    bold 1.44em/1.2 Arial,
-    sans-serif;
-  letter-spacing: 0;
+  font: 1.64em/1.13 var(--mark);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   margin: 0.58em 0 0.13em;
   overflow-wrap: anywhere;
 }
@@ -525,20 +524,6 @@
 .kit p {
   margin: 0.5em 0;
   color: #d0d4c9;
-}
-.charge {
-  gap: 1em;
-  color: var(--cool);
-}
-.resource {
-  background: #080d0c;
-  flex: 1;
-  height: 5px;
-}
-.resource i {
-  display: block;
-  height: 100%;
-  background: var(--cool);
 }
 .item-actions {
   display: grid;
@@ -581,27 +566,9 @@
   white-space: nowrap;
   font-size: 1em;
 }
-.health-page,
 .files-page {
   grid-template-columns: 1fr 1.2fr;
   gap: 8%;
-}
-.health-page h2 {
-  color: var(--cool);
-  font-size: 2em;
-}
-.health-page .bad,
-.bad .inv-label span {
-  color: #ff9367;
-}
-.bad .resource i {
-  background: #ff9367;
-}
-.stat {
-  margin-bottom: 1.65em;
-}
-.stat .resource {
-  height: 0.64em;
 }
 .files-page button {
   width: 100%;
@@ -670,7 +637,7 @@
     flex-wrap: wrap;
   }
   .kit nav button {
-    font-size: 11px;
+    font-size: 14px;
     gap: 4px;
     letter-spacing: 0;
   }
@@ -715,7 +682,7 @@
     gap: 9px;
   }
   .kit nav button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .kit .inv-label {
     font-size: 12px;
@@ -774,4 +741,425 @@
 .socket kbd {
   top: 23%;
   left: 5px;
+}
+.kit nav button,
+.kit .slot,
+.kit .item-actions button,
+.kit .files-page button,
+.kit .mesh {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s,
+    scale 0.2s,
+    padding 0.16s;
+}
+.kit nav button[aria-pressed="true"]::after {
+  animation: contact 0.24s ease-out;
+  transform-origin: left;
+}
+@keyframes contact {
+  from {
+    transform: scaleX(0.15);
+  }
+}
+.kit .slot:hover .mesh {
+  scale: 1.07;
+}
+.kit .slot:active .mesh {
+  scale: 0.97;
+}
+.item-actions button:hover,
+.files-page button[data-note]:hover {
+  padding-left: 1em;
+}
+.item-actions button:active,
+.files-page button:active {
+  scale: 0.985;
+}
+.inspect .plate .mesh {
+  animation: settle 0.32s ease-out;
+}
+@keyframes settle {
+  from {
+    transform: rotate(6deg) scale(0.93);
+    opacity: 0.5;
+  }
+}
+.item-actions button {
+  font-family: var(--body-face);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.kit .socket small {
+  font: 1em/1.12 var(--mark);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.inv-label span,
+.kit .plate small,
+.spec {
+  font-family: var(--technical);
+  font-variant-numeric: tabular-nums;
+}
+.inv-label span {
+  font-size: 0.84em;
+}
+.kit .inv-foot small {
+  font: 1.12em var(--mark);
+}
+.charge {
+  color: var(--cool);
+  padding: 0.33em 0.35em;
+  gap: 0.5em;
+  justify-content: space-between;
+  background: linear-gradient(90deg, #090e0dd6, #0c131065);
+  border-block: 1px solid #53605275;
+}
+.charge span,
+.dial-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font: 1.08em/1 var(--mark);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.charge output {
+  color: #ebdfc4;
+  font: 1em/1.15 var(--technical);
+  white-space: nowrap;
+}
+.charge .scale {
+  width: 3.85em;
+  height: 2.25em;
+  flex: none;
+}
+.charge .pieces {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+}
+.pieces svg {
+  width: auto;
+  height: 1.38em;
+  min-width: 0;
+  fill: #404842;
+  stroke: none;
+}
+.pieces svg.full {
+  fill: #e2cb99;
+}
+.pieces svg ellipse {
+  fill: #71463b;
+}
+.pieces svg.full ellipse {
+  fill: #e68858;
+}
+.pieces svg:has(ellipse) path {
+  stroke: #464c44;
+  stroke-width: 2;
+}
+.pieces svg.full:has(ellipse) path {
+  stroke: #dcc7a1;
+}
+.health-page {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: clamp(16px, 3.8vh, 40px);
+  min-height: 100%;
+}
+.observations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  width: 100%;
+  gap: clamp(7px, 1.4vh, 15px);
+}
+.kit .observations .inv-label {
+  height: auto;
+}
+.diagnosis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  text-align: center;
+  gap: 0.3em 1.6em;
+}
+.diagnosis p:empty {
+  display: none;
+}
+.diagnosis p:first-of-type {
+  width: 100%;
+  text-wrap: balance;
+}
+.instruments {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+.stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 0.6em;
+  color: #bcd3c0;
+}
+.dial {
+  position: relative;
+  width: min(84%, 26vh, 231px);
+  aspect-ratio: 176/174;
+  border-radius: 50%;
+  background: linear-gradient(
+    138deg,
+    #a4a69a,
+    #4c534e 19%,
+    #242823 32%,
+    #0d110f 66%,
+    #555851 81%,
+    #151815
+  );
+  box-shadow:
+    0 3px 6px #000b,
+    0 0 0 3px #0f1413,
+    0 0 0 4px #434740;
+}
+.dial:after {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  background:
+    linear-gradient(148deg, #e1f3df15, transparent 58%, #e0f6ff05), var(--grain);
+  background-blend-mode: overlay;
+  opacity: 0.068;
+  pointer-events: none;
+}
+.scale {
+  display: block;
+  width: 100%;
+  height: auto;
+  stroke: none;
+  fill: #d7d2b8;
+  overflow: visible;
+}
+.scale .bezel {
+  fill: #262a26;
+  stroke: #0a0c0b;
+  stroke-width: 2;
+}
+.scale .face {
+  fill: #111614;
+  stroke: #606257;
+  stroke-width: 1;
+}
+.scale .arc {
+  fill: none;
+  stroke: #a19f8769;
+  stroke-width: 1;
+}
+.scale text {
+  font: 12px var(--mark);
+  text-anchor: middle;
+  letter-spacing: 0.04em;
+}
+.needle {
+  fill: #ff994d;
+  transition: transform 0.32s cubic-bezier(0.16, 0.76, 0.29, 1.15);
+  filter: drop-shadow(1px 2px 1.2px #000);
+}
+.scale .hub {
+  fill: #736d58;
+  stroke: #070a09;
+  stroke-width: 2;
+}
+.scale .pin {
+  fill: #e3ddbd;
+}
+.dial output {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: clamp(16px, 2.65vh, 24px)/1.15 var(--mark);
+  letter-spacing: 0.06em;
+  background: #080d0a;
+  border: 1px solid #3c463d;
+  box-shadow: inset 1px 2px 4px #000;
+  color: #c6e1bb;
+  text-shadow: 0 0 8px #afff8955;
+  padding: 0.13em 0.3em;
+  min-width: 3.2em;
+  white-space: nowrap;
+  text-align: center;
+}
+.dial-name {
+  font-size: min(1.2em, 2.25vw);
+  color: #d9d3be;
+}
+.dial-name svg {
+  color: var(--cool);
+}
+.bad,
+.bad .dial-name,
+.bad .dial-name svg,
+.bad output,
+.health-page .bad,
+.monitor.alarm strong {
+  color: #ff946b;
+}
+.monitor {
+  width: min(96%, 34em);
+  position: relative;
+  color: #a0e9b5;
+  background:
+    repeating-linear-gradient(0deg, #060d0a42 0 1px, transparent 1px 3px),
+    linear-gradient(#85dfac19 1px, transparent 1px) 50% 50% / 22px 22px,
+    linear-gradient(90deg, #85dfac19 1px, transparent 1px) 50% 50% / 22px 22px,
+    radial-gradient(ellipse at 50% 20%, #193929, #091512 83%);
+  border: 5px solid #101513;
+  outline: 1px solid #475448;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 0 19px #000b,
+    0 1px 3px #000;
+  padding: 0.8em;
+}
+.pulse-card {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.58em;
+}
+.pulse-card strong {
+  font: 3.3em/0.95 var(--mark);
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 10px #a0ffbb55;
+}
+.pulse-card svg {
+  fill: currentColor;
+  align-self: center;
+  width: 1.55em;
+  height: 1.55em;
+}
+.monitor canvas {
+  display: block;
+  width: 100%;
+  height: clamp(52px, 13vh, 135px);
+}
+.diagnosis h2 {
+  width: 100%;
+  margin: 0;
+  color: var(--cool);
+  font-size: 1.6em;
+}
+.diagnosis h2:before {
+  content: "";
+  display: inline-block;
+  width: 0.35em;
+  height: 0.35em;
+  border-radius: 50%;
+  margin: 0 0.54em 0.17em 0;
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+}
+.diagnosis p {
+  display: flex;
+  margin: 0;
+  justify-content: center;
+  gap: 0.6em;
+  align-items: center;
+}
+.diagnosis p span {
+  color: var(--cool);
+  font-family: var(--technical);
+}
+@media (max-height: 650px), (max-width: 900px) {
+  .charge {
+    padding: 0.2em 0.26em;
+    gap: 0.27em;
+    font-size: 12px;
+  }
+  .charge .scale {
+    height: 1.95em;
+    width: 3.2em;
+  }
+  .pieces {
+    gap: 1px;
+  }
+  .pieces svg {
+    height: 1.14em;
+  }
+  .kit .socket small {
+    font-size: 12px;
+  }
+  .kit .inv-foot small {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  .diagnosis h2 {
+    font-size: clamp(16px, 4.5vw, 21px);
+    letter-spacing: 0.025em;
+  }
+  .monitor {
+    padding: 0.65em;
+  }
+  .pulse-card {
+    gap: 0.35em;
+    font-size: clamp(10px, 2.5vw, 13px);
+  }
+  .kit .inv-label {
+    height: 2.55em;
+    font-size: 13px;
+  }
+  .monitor canvas {
+    height: min(13vw, 86px);
+  }
+  .dial output {
+    font-size: clamp(11px, 2.75vw, 17px);
+    padding: 0.05em 0.16em;
+  }
+  .dial-name {
+    font-size: clamp(10px, 2.5vw, 14px);
+    letter-spacing: 0.025em;
+    gap: 0.25em;
+  }
+  .charge {
+    clear: both;
+  }
+}
+@media (max-width: 560px) {
+  .dial-name svg,
+  .dial .scale text {
+    display: none;
+  }
+  .diagnosis p {
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 540px) {
+  .monitor canvas {
+    height: 10vh;
+  }
+  .monitor {
+    padding: 0.6em;
+  }
+  .pulse-card strong {
+    font-size: 2.6em;
+  }
+  .kit .plate {
+    height: calc(var(--unit) * 1.95);
+  }
+  .kit .stat {
+    gap: 0.4em;
+  }
+  .kit .charge {
+    padding: 2px;
+  }
 }

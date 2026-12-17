@@ -1,4 +1,11 @@
 import {
+  healthPanel,
+  updateHealth,
+  resource,
+  updateResource,
+} from "./instruments.js";
+import { scrollRail } from "./scroll.js";
+import {
   active,
   at,
   bind,
@@ -145,10 +152,6 @@ function detail(a) {
     worn = area === "mask" || area === "pack";
   const action = (id, k, name) =>
     `<button data-do="${id}">${keycap(k)}${name}</button>`;
-  const remaining =
-    info.max > 1
-      ? `<div class="resource"><i style="width:${Math.min(100, (a.q / info.max) * 100)}%"></i></div><small>${Math.ceil(a.q)} / ${info.max}</small>`
-      : "";
   let useLabel = worn
     ? "Снять"
     : [19, 36].includes(a.id)
@@ -170,34 +173,12 @@ function detail(a) {
           : "Использовать";
   return `<div class="plate"><small>№ ${pad(a.id + 1)}</small>${picture(a)}${clearButton(a, true)}</div>
   <h2>${info.name}</h2><div class="spec">${w} × ${h}　/　${Math.round(shape(a).mass * 1000)} г${a.open ? "　/　вскрыто" : ""}</div>
-  <p>${info.hint}</p><div class="charge">${remaining}</div>
+  <p>${info.hint}</p>${resource(a)}
   <div class="item-actions">${action("use", "ПКМ", useLabel)}
   ${action("take", "E", held ? "Убрать" : "В правую руку")}
   ${lights.includes(a.id) && area !== "left" ? action("left", "L", "В левую руку") : ""}
   ${grids[area] && w !== h ? action("rotate", "R", "Повернуть") : ""}
   ${action("drop", "G", "Бросить")}</div>`;
-}
-function health() {
-  const { p, t } = game;
-  const list = [];
-  if (p.bleed) list.push("Кровотечение");
-  if (p.dizzy > 0) list.push("Головокружение");
-  if (p.exhaust) list.push("Истощение");
-  if (p.food < 25) list.push("Голод");
-  if (p.water < 25) list.push("Обезвоживание");
-  if (p.hp < 3) list.push("Ранение");
-  const effects = Object.entries({
-    pain: "Обезболивание",
-    rush: "Адреналин",
-    tea: "Тепло",
-    caffeine: "Кофеин",
-    sugar: "Сахар",
-  }).filter(([k]) => p[k] > t);
-  const stat = (k, title, val, alert) =>
-    `<div class="stat ${alert ? "bad" : ""}">${label(k, title, Math.round(val) + " %")}<div class="resource"><i style="width:${val}%"></i></div></div>`;
-  return `<div class="health-page"><div>${label("pulse", "Состояние", Math.round(p.bpm) + " уд/мин")}<h2 class="${list.length ? "bad" : ""}">${list.shift() || "Стабильно"}</h2>
- <p>${list.join(" · ")}</p>${effects.map(([k, name]) => "<p>" + name + "　" + Math.ceil(p[k] - t) + " с</p>").join("")}
- </div><div>${stat("health", "Здоровье", (p.hp * 100) / 3, p.hp < 2)}${stat("food", "Голод", 100 - p.food, p.food < 25)}${stat("water", "Жажда", 100 - p.water, p.water < 25)}${stat("fast", "Выносливость", p.stamina * 100, p.exhaust)}</div></div>`;
 }
 function folder() {
   const notes = game.archive || [],
@@ -236,7 +217,7 @@ function panel() {
     )
     .join("");
   return `<section class="kit" data-page="${tab}"><nav>${header}<button data-do="close" aria-label="Закрыть">${keycap("Tab")} ×</button></nav>
- <div class="kit-body">${tab === "gear" ? equipment() : tab === "health" ? health() : folder()}</div>
+ <div class="kit-body">${tab === "gear" ? equipment() : tab === "health" ? healthPanel() : folder()}</div>
  <div class="inv-foot"><span></span><small>КОМБИНАТ №9</small></div></section>`;
 }
 function show(text) {
@@ -251,7 +232,10 @@ function stopDrag() {
     .forEach((el) => el.classList.remove("can", "cannot"));
   drag = null;
 }
+let detachRail;
 export function hideInventory() {
+  detachRail?.();
+  detachRail = null;
   stopDrag();
   opened = false;
   last = null;
@@ -293,7 +277,7 @@ export function drawInventory(g) {
     (g.photo != null
       ? "photo" + g.photo
       : tab === "health"
-        ? [tab, Math.floor(g.t * 3)].join()
+        ? tab
         : tab === "folder"
           ? [
               tab,
@@ -322,14 +306,9 @@ export function drawInventory(g) {
       prev?.dataset.page === tab
         ? prev.querySelector(".kit-body").scrollTop
         : 0;
-    if (
-      !g.read &&
-      g.photo == null &&
-      prev?.dataset.page === "health" &&
-      tab === "health"
-    ) {
-      prev.querySelector(".health-page").outerHTML = health();
-    } else root.innerHTML = g.read || g.photo != null ? paper(g) : panel();
+    detachRail?.();
+    root.innerHTML = g.read || g.photo != null ? paper(g) : panel();
+    detachRail = scrollRail(root.querySelector(".kit-body, article"));
     if (scroll) root.querySelector(".kit-body")?.scrollTo(0, scroll);
     last = signature;
   }
@@ -343,13 +322,8 @@ export function drawInventory(g) {
       a.ready > g.t ? "ПРОЯВКА" : "ГОТОВО";
   }
   if (g.read || g.photo != null) return;
-  const bar = root.querySelector(".charge i");
-  if (bar && chosen) {
-    const max = catalog[chosen.id].max;
-    bar.style.width = Math.min(100, (chosen.q / max) * 100) + "%";
-    root.querySelector(".charge small").textContent =
-      Math.ceil(chosen.q) + " / " + max;
-  }
+  if (tab === "health") updateHealth(root, g);
+  else if (tab === "gear") updateResource(root, chosen);
   const foot = root.querySelector(".inv-foot span");
   const hint =
     tab === "gear"
@@ -595,6 +569,19 @@ export function bagKey(g, k, shift, toggle) {
     n = number(k);
   if (press) press = null;
   closePanel = () => toggle(false);
+  if (
+    (g.inv || g.read || g.photo != null) &&
+    ["PageUp", "PageDown", "Home", "End"].includes(k)
+  ) {
+    const view = root?.querySelector(".rail-view");
+    if (view) {
+      if (k === "Home" || k === "End")
+        view.scrollTop = k === "Home" ? 0 : view.scrollHeight;
+      else
+        view.scrollTop += view.clientHeight * (k === "PageUp" ? -0.85 : 0.85);
+    }
+    return true;
+  }
   if (g.read) {
     if (k === "KeyR" && g.dossier != null)
       emit(g, p, "v" + g.dossier, 50, "Запись");

@@ -232,7 +232,8 @@ footer b {
   z-index: 5;
 }
 .dialog h1 {
-  font: 900 clamp(28px, 3vw, 54px) Arial;
+  font: clamp(32px, 3.8vw, 58px)/1.12 var(--mark);
+  letter-spacing: 0.07em;
   margin: 0 0 0.5em;
 }
 .dialog p {
@@ -268,7 +269,7 @@ footer b {
   background: #050609ce;
 }
 .menu.pause {
-  background: #050609e8;
+  background: radial-gradient(ellipse at center, #070b0df2, #070a0cca);
 }
 .osd strong {
   animation: blink 2s steps(2, end) infinite;
@@ -320,9 +321,7 @@ footer b {
     height: 35px;
     font-size: 12px;
   }
-  .menu {
-    overflow: auto;
-  }
+
   .dialog {
     font-size: 12px;
   }
@@ -432,5 +431,217 @@ select:focus-visible {
   }
   .dialog h1 {
     font-size: 21px;
+  }
+}
+.interference {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  opacity: 0.115;
+  mix-blend-mode: screen;
+  image-rendering: pixelated;
+}
+.menu:has(.interference):before {
+  opacity: 0.055;
+}
+.menu {
+  font-family: var(--body-face);
+}
+.menu header,
+#mute,
+.kicker,
+.row,
+.dialog .meta {
+  font-family: var(--mark);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.menu header,
+#mute {
+  font-size: clamp(13px, 1.14vw, 20px);
+}
+.menu .kicker {
+  font-size: 1.04em;
+}
+.dialog .meta {
+  font-size: 1.07em;
+  letter-spacing: 0.1em;
+}
+.menu .row {
+  position: relative;
+  font-size: clamp(16px, min(1.46vw, 2.7vh), 25px);
+  letter-spacing: 0.077em;
+  isolation: isolate;
+}
+.menu .row svg {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+}
+.row,
+#mute,
+.dialog label,
+.row svg,
+.row span {
+  transition:
+    background-color 0.17s,
+    color 0.17s,
+    transform 0.17s,
+    box-shadow 0.17s,
+    border-color 0.17s;
+}
+.row::before {
+  content: "";
+  position: absolute;
+  top: 17%;
+  bottom: 17%;
+  left: 0;
+  width: 3px;
+  background: currentColor;
+  transform: scaleY(0);
+  transition: transform 0.19s;
+}
+.row:not(:disabled):is(:hover, :focus-visible)::before {
+  transform: scaleY(1);
+}
+.row:not(:disabled):is(:hover, :focus-visible) {
+  transform: translateX(3px);
+  background-color: #faac4d1f;
+}
+.row:not(:disabled):is(:hover, :focus-visible) svg {
+  color: inherit;
+  transform: translateX(3px) scale(1.12);
+}
+.row.primary {
+  box-shadow:
+    inset 0 1px #ffcd8b,
+    inset 0 -3px #a35b22,
+    0 3px 12px #0005;
+}
+.row.primary:not(:disabled):is(:hover, :focus-visible) {
+  background-color: #ffb454;
+  box-shadow:
+    inset 0 1px #ffe4c2,
+    inset 0 -3px #a35b22,
+    0 0 22px #ff931a36;
+}
+.row.primary span {
+  font-family: var(--technical);
+}
+.row.primary:is(:hover, :focus-visible) span {
+  transform: translateX(-4px);
+}
+.menu .row:not(:disabled):active {
+  transform: translate(3px, 2px);
+  box-shadow: inset 0 2px 6px #0007;
+}
+.dialog label:hover,
+.dialog label:focus-within {
+  background: #ffc77609;
+  color: #ffcc90;
+}
+#mute:hover,
+#mute:focus-visible {
+  background: #38291b;
+  color: #ffbf77;
+}
+#mute:active {
+  transform: translateY(calc(-50% + 2px));
+}
+.dialog {
+  padding-right: 7px;
+}
+.object {
+  animation: drift 9s ease-in-out infinite;
+  perspective: 900px;
+}
+.object:after {
+  content: "";
+  position: absolute;
+  inset: 5% 4% 10%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 37%,
+    #fff8cd13 47%,
+    #fff8cd03 50%,
+    transparent 62%
+  );
+  background-size: 300% 100%;
+  animation: reflection 11s ease-in-out infinite;
+  border-radius: 4%;
+}
+@keyframes reflection {
+  0%,
+  20% {
+    background-position: 100% 0;
+  }
+  80%,
+  100% {
+    background-position: 0 0;
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(4%, 1%) rotate(-13deg) skewX(2deg);
+  }
+  50% {
+    transform: translate(3.2%, -1.7%) rotate(-11deg) skewX(2deg);
+  }
+}
+.menu.pause .dialog h1::after {
+  content: "";
+  display: inline-block;
+  width: 0.16em;
+  height: 0.67em;
+  border-inline: 0.13em solid #ffa53b;
+  margin-left: 0.48em;
+}
+@media (max-width: 850px), (max-height: 550px) {
+  .menu .row {
+    font-size: 14px;
+  }
+  .menu header,
+  #mute {
+    font-size: 12px;
+  }
+}
+@media (max-width: 510px) {
+  .menu header,
+  #mute {
+    font-size: 10px;
+  }
+  .menu footer {
+    font-size: 10px;
+  }
+  .menu .row {
+    font-size: 14px;
+  }
+}
+.safe .interference {
+  display: none;
+}
+.safe .menu *,
+.safe .kit *,
+.safe .object::after,
+.safe #mute {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .interference {
+    display: none;
+  }
+  .menu *,
+  .menu *::after,
+  .kit *,
+  .kit *::after,
+  #mute {
+    animation: none !important;
+    transition: none !important;
   }
 }

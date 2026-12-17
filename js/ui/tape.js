@@ -1,4 +1,4 @@
-import { random } from "../core/base.js";
+import { random, options } from "../core/base.js";
 const tau = Math.PI * 2;
 function surface(w, h) {
   let canvas = document.createElement("canvas");
@@ -46,6 +46,7 @@ export function title(canvas) {
 export function tape(canvas) {
   let c = canvas.getContext("2d"),
     r = random(1978);
+  const hubs = [];
   let rect = (x, y, w, h, color, rad = 0) => {
     c.fillStyle = color;
     c.beginPath();
@@ -157,6 +158,16 @@ export function tape(canvas) {
       rect(-7, 29, 14, 14, "#c9bfa9", 2);
     }
     c.restore();
+    // Keep the glass fixed. Rotate only the inner hub under the window.
+    const hub = surface(160, 160);
+    hub.drawImage(canvas, 54 + x - 80, 34 + y - 80, 160, 160, 0, 0, 160, 160);
+    wear(hub, r, 14, 0.01);
+    hubs.push({
+      x: 54 + x,
+      y: 34 + y,
+      image: hub.canvas,
+      radius: side ? 143 : 212,
+    });
     rect(
       x - 137,
       y - 162,
@@ -231,6 +242,27 @@ export function tape(canvas) {
   }
   c.restore();
   wear(c, r, 26, 0.018);
+  return (time) => {
+    for (const hub of hubs) {
+      c.save();
+      c.translate(hub.x, hub.y);
+      c.beginPath();
+      c.arc(0, 0, 78, 0, tau);
+      c.clip();
+      c.save();
+      c.rotate((time * 115) / hub.radius);
+      c.drawImage(hub.image, -80, -80);
+      c.restore();
+      rect(
+        -80,
+        -80,
+        160,
+        160,
+        grad(-100, -100, 155, 190, "#d7e7e52d", "#ffffff01", "#080e113d"),
+      );
+      c.restore();
+    }
+  };
 }
 export function noise(canvas) {
   let c = canvas.getContext("2d"),
@@ -238,4 +270,54 @@ export function noise(canvas) {
   c.fillStyle = "#777";
   c.fillRect(0, 0, 500, 500);
   wear(c, r, 235, 0.045);
+}
+
+// Low-resolution luma grain and tracking dropouts, sampled independently of gameplay.
+export function tracking(panel, spin) {
+  const canvas = document.createElement("canvas");
+  canvas.className = "interference";
+  canvas.setAttribute("aria-hidden", "true");
+  panel.prepend(canvas);
+  const w = (canvas.width = 640),
+    h = (canvas.height = 360);
+  const c = canvas.getContext("2d", { alpha: false });
+  const pixels = c.createImageData(w, h),
+    data = new Uint32Array(pixels.data.buffer);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const rng = random(84721);
+  let last = 0,
+    grain = 0,
+    time = 0;
+  function frame(now) {
+    if (!canvas.isConnected) return;
+    requestAnimationFrame(frame);
+    const elapsed = Math.min(0.08, (now - last) / 1000);
+    if (elapsed < 1 / 32) return;
+    last = now;
+    if (options.safe || reduced.matches || document.hidden) return;
+    time += elapsed;
+    if (spin) spin(time);
+    if (now - grain < 56) return;
+    grain = now;
+    const band = ((time * 24 + 210) % 400) - 20;
+    for (let y = 0; y < h; y++) {
+      const delta = Math.abs(y - band);
+      const lift = rng() * 12 + (delta < 9 ? (9 - delta) * rng() * 10 : 0);
+      for (let i = y * w, end = i + w; i < end; i++) {
+        const v = Math.min(255, (rng() * 180 + lift) | 0);
+        data[i] = 0xff000000 | (v * 0x010101);
+      }
+    }
+    c.putImageData(pixels, 0, 0);
+    for (let k = 0; k < 8; k++) {
+      c.fillStyle = rng() > 0.5 ? "#fff9" : "#0009";
+      c.fillRect(
+        rng() * w,
+        rng() < 0.72 ? band + rng() * 6 : rng() * h,
+        2 + rng() ** 4 * 155,
+        1,
+      );
+    }
+  }
+  requestAnimationFrame(frame);
 }

@@ -1,9 +1,11 @@
-import { title, tape, noise } from "./tape.js";
+import { title, tape, noise, tracking } from "./tape.js";
+import { scrollRail } from "./scroll.js";
 import { options } from "../core/base.js";
 import { volume } from "../core/audio.js";
 import { resize } from "../render/view.js";
 import { clock, pad } from "./hud.js";
 const panel = document.querySelector("#screen");
+let detachRail;
 let mute = document.createElement("button");
 mute.id = "mute";
 document.body.append(mute);
@@ -47,7 +49,7 @@ function button(id, text, main = false, disabled = false) {
     ' class="row ' +
     (main ? "primary" : "") +
     '"><svg viewBox="0 0 24 24"><path d="' +
-    icons[id] +
+    icons[main && id === "load" ? "new" : id] +
     '"/></svg>' +
     text +
     (main ? "<span>↵</span>" : "") +
@@ -55,6 +57,8 @@ function button(id, text, main = false, disabled = false) {
   );
 }
 export function menu(page, api, g) {
+  detachRail?.();
+  detachRail = null;
   panel.hidden = false;
   let home = page === "menu",
     end = page === "death" || page === "win",
@@ -88,7 +92,7 @@ export function menu(page, api, g) {
       actions.load = api.resume;
       body =
         (g.practice
-          ? `<p class="meta">ПОДВАЛ-ПОЛИГОН　 /　 БЕЗОПАСНАЯ ЗОНА</p><p>Слева и справа — образцы находок. Досье висят на дальней стене. Три двери справа служат для испытаний.</p><p>B · Свет　 ЛКМ · Взять　 ПКМ · Использовать<br>E / F · Рубильник, чтение, двери и укрытия</p>`
+          ? `<p class="meta">ПОДВАЛ-ПОЛИГОН　 /　 БЕЗОПАСНАЯ ЗОНА</p><p>Находки лежат по обе стороны прохода. Досье висят на дальней стене. Справа три двери для испытаний.<br>B · Включить или выключить свет</p>`
           : `<p class="meta">СИД　${g.seed}　/　ЭТАЖ ${pad(g.floor)}　/　${clock(g.t)}</p>`) +
         (end
           ? `<p>Предметы　${g.stats.items}　 Вдохи　${g.stats.breaths}　 Снимки　${g.stats.shots}</p>`
@@ -162,8 +166,9 @@ export function menu(page, api, g) {
   panel.innerHTML = `<header><em></em> КОМБИНАТ №9 <span> / </span> ВИДЕОАРХИВ</header>${main}<footer><div><b>⚠︎</b> Мерцание и резкие звуки. Рекомендуются наушники.</div><div class="format"><b>VHS</b>　 PAL　 /　 SP　 ▮▮▮▮▮▮▮▮</div></footer>`;
   if (home) {
     title(panel.querySelector("#title"));
-    tape(panel.querySelector("#tape"));
   }
+  if (home || paused)
+    tracking(panel, home ? tape(panel.querySelector("#tape")) : null);
   for (let el of panel.querySelectorAll("[data-id]"))
     el.onclick = actions[el.dataset.id];
   if (page === "settings")
@@ -181,7 +186,12 @@ export function menu(page, api, g) {
   };
   if (matchMedia("(pointer:coarse) and (hover:none)").matches)
     panel.innerHTML = '<div class="dialog">Нужны клавиатура и мышь</div>';
+  detachRail = scrollRail(panel.querySelector(".dialog"));
 }
 export function muteVisible(visible) {
+  if (!visible) {
+    detachRail?.();
+    detachRail = null;
+  }
   mute.hidden = !visible;
 }

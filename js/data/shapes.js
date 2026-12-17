@@ -1,3 +1,4 @@
+import { floorHeight } from "../world/floor.js";
 // Dimensions in mm, mass in grams. Local Y is the long axis of a cylinder.
 // A single catalogue drives the mesh, grip, contact patches and inertia.
 function box(w, h, d, mass, bounce = 0.2, friction = 0.49, kind = "box") {
@@ -62,12 +63,7 @@ export const facesOut = (a) => a.id === 8 || a.id === 13;
 export function surfaceY(w, a) {
   const step = w.rise?.(a, true);
   if (step) return step;
-  const i = w.index(a);
-  return w.grid[i] === 2 || w.zone[i] === 0
-    ? 0.006
-    : w.zone[i] === 2
-      ? 0.012
-      : 0;
+  return floorHeight(w, a);
 }
 
 // Shared pose for aiming and rendering. Static placements store base height,

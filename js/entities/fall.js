@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "../../vendor/three.module.min.js";
 import { dt } from "../core/base.js";
+import { floorZone } from "../world/floor.js";
 import { facesOut, shape, surfaceY } from "../data/shapes.js";
 
 const up = new Vector3(0, 1, 0),
@@ -176,7 +177,7 @@ export function fall(w, a) {
       floor = desk || surfaceY(w, a);
     if (a.y <= floor + radius) {
       a.y = floor + radius;
-      const zone = w.zone[w.index(a)],
+      const zone = floorZone(w, a),
         wood = desk || zone === 2;
       const mu = s.friction * (wood ? 1.12 : zone === 0 ? 0.81 : 1);
       const hit = collide(

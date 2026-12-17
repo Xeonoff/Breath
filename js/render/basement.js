@@ -278,8 +278,6 @@ export function construct(g, scene, block, part, label) {
     for (let i = 0; i < 23; i++)
       block(0xe8a942, x, 0.007, 3.55 + i * 0.58, 0.058, 0.013, 0.34);
   }
-  for (let i = 0; i < 20; i++)
-    block(0x252827, 10, 0.013, 8.62 + i * 0.039, 1.92, 0.026, 0.023);
   for (let i = 0; i < 5; i++)
     block(
       label(String((i + 1) * 2) + " М", "#f6b858"),
