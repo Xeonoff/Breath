@@ -77,7 +77,7 @@ export function menu(page, api, g) {
   let main;
   if (home) {
     let saved = !!localStorage.getItem("inhale");
-    main = `<div class="poster"><div class="copy"><div class="kicker"><i></i> ПЛЁНКА № 09</div>
+    main = `<div class="poster"><div class="copy"><div class="kicker"><i></i> ЗАПИСЬ ПЛЁНКИ</div>
 <canvas id="title" aria-label="ВДОХ" width="1016" height="370"></canvas>
 <nav>${button("new", "Начать плёнку", true)}${button("load", "Продолжить", false, !saved)}${button("practice", "Подвал-полигон")}${button("seed", "Новая плёнка с сидом")}${button("settings", "Настройки")}</nav></div>
 <div class="object"><canvas width="1200" height="715" id="tape"></canvas></div></div>`;
@@ -128,34 +128,34 @@ export function menu(page, api, g) {
               name +
               (k === "quality"
                 ? '<select id="quality">' +
-                  ["Низкое", "Среднее", "Высокое"]
-                    .map(
-                      (s, i) =>
-                        '<option value="' +
-                        i +
-                        '" ' +
-                        (options.quality === i ? "selected" : "") +
-                        ">" +
-                        s +
-                        "</option>",
-                    )
-                    .join("") +
-                  "</select>"
+                ["Низкое", "Среднее", "Высокое"]
+                  .map(
+                    (s, i) =>
+                      '<option value="' +
+                      i +
+                      '" ' +
+                      (options.quality === i ? "selected" : "") +
+                      ">" +
+                      s +
+                      "</option>",
+                  )
+                  .join("") +
+                "</select>"
                 : '<input id="' +
-                  k +
-                  '" ' +
-                  (max
-                    ? 'type="range" min="' +
-                      min +
-                      '" max="' +
-                      max +
-                      '" step="' +
-                      step +
-                      '" value="' +
-                      options[k] +
-                      '"'
-                    : 'type="checkbox" ' + (options[k] ? "checked" : "")) +
-                  ">") +
+                k +
+                '" ' +
+                (max
+                  ? 'type="range" min="' +
+                  min +
+                  '" max="' +
+                  max +
+                  '" step="' +
+                  step +
+                  '" value="' +
+                  options[k] +
+                  '"'
+                  : 'type="checkbox" ' + (options[k] ? "checked" : "")) +
+                ">") +
               "</label>",
           )
           .join("") + button("back", "Назад", true);
@@ -163,7 +163,7 @@ export function menu(page, api, g) {
     main = '<div class="dialog"><h1>' + heading + "</h1>" + body + "</div>";
   }
   panel.className = "menu " + page;
-  panel.innerHTML = `<header><em></em> КОМБИНАТ №9 <span> / </span> ВИДЕОАРХИВ</header>${main}<footer><div><b>⚠︎</b> Мерцание и резкие звуки. Рекомендуются наушники.</div><div class="format"><b>VHS</b>　 PAL　 /　 SP　 ▮▮▮▮▮▮▮▮</div></footer>`;
+  panel.innerHTML = `<header><em></em> ЗАПИСИ <span> / </span> ВИДЕОАРХИВ</header>${main}<footer><div><b>⚠︎</b> Мерцание и резкие звуки. Рекомендуются наушники.</div><div class="format"><b>VHS</b>　 PAL　 /　 SP　 ▮▮▮▮▮▮▮▮</div></footer>`;
   if (home) {
     title(panel.querySelector("#title"));
   }

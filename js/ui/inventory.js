@@ -202,9 +202,9 @@ function paper(g) {
     const i = g.dossier;
     if (i != null) {
       const [name, sense, text, tip] = files[i];
-      return `<article class="dossier"><small>КОМБИНАТ №9　　 ОТДЕЛ НАБЛЮДЕНИЙ　　 ДЕЛО ${pad(i + 1)}</small><hr><h1>${name.toUpperCase()}</h1><b>${sense}　 /　 ПЕРВАЯ ВСТРЕЧА · ЭТАЖ ${pad(g.seen[i])}</b><p>${text}</p><div>${tip}</div><hr><small>R　 ПРОСЛУШАТЬ　　 E / F　 ЗАКРЫТЬ</small></article>`;
+      return `<article class="dossier"><small>ЗАПИСЬ　　 ОТДЕЛ НАБЛЮДЕНИЙ　　 ДЕЛО ${pad(i + 1)}</small><hr><h1>${name.toUpperCase()}</h1><b>${sense}　 /　 ПЕРВАЯ ВСТРЕЧА · ЭТАЖ ${pad(g.seen[i])}</b><p>${text}</p><div>${tip}</div><hr><small>R　 ПРОСЛУШАТЬ　　 E / F　 ЗАКРЫТЬ</small></article>`;
     }
-    return `<article>КОМБИНАТ №9　 /　 АРХИВ<hr><p>${g.read}</p><button data-do="back">E　 ЗАКРЫТЬ</button></article>`;
+    return `<article>ЗАПИСЬ　 /　 АРХИВ<hr><p>${g.read}</p><button data-do="back">E　 ЗАКРЫТЬ</button></article>`;
   }
   const a = g.photos[g.photo];
   return `<article><img src="${a.src}"><br>ЭТАЖ ${pad(a.floor)}　 <span></span>　 P далее · R трясти · <button data-do="back">Tab назад</button></article>`;
@@ -218,7 +218,7 @@ function panel() {
     .join("");
   return `<section class="kit" data-page="${tab}"><nav>${header}<button data-do="close" aria-label="Закрыть">${keycap("Tab")} ×</button></nav>
  <div class="kit-body">${tab === "gear" ? equipment() : tab === "health" ? healthPanel() : folder()}</div>
- <div class="inv-foot"><span></span><small>КОМБИНАТ №9</small></div></section>`;
+ <div class="inv-foot"><span></span><small>ЗАПИСЬ</small></div></section>`;
 }
 function show(text) {
   message = text;
@@ -280,26 +280,26 @@ export function drawInventory(g) {
         ? tab
         : tab === "folder"
           ? [
-              tab,
-              p.lit,
-              g.archive?.length,
-              g.photos?.map((a) => a.ready > g.t),
-            ].join()
+            tab,
+            p.lit,
+            g.archive?.length,
+            g.photos?.map((a) => a.ready > g.t),
+          ].join()
           : [
-              tab,
-              p.bag.map((a) => [
-                a.id,
-                a.place.area,
-                a.place.x,
-                a.place.y,
-                a.place.turned,
-                a.quick,
-                a.autoQuick,
-                a.open,
-                a.on,
-              ]),
-              p.bag.indexOf(chosen),
-            ].join());
+            tab,
+            p.bag.map((a) => [
+              a.id,
+              a.place.area,
+              a.place.x,
+              a.place.y,
+              a.place.turned,
+              a.quick,
+              a.autoQuick,
+              a.open,
+              a.on,
+            ]),
+            p.bag.indexOf(chosen),
+          ].join());
   if (last !== signature && !drag) {
     const prev = root.querySelector(".kit");
     const scroll =

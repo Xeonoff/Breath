@@ -1,52 +1,51 @@
 <!doctype html>
 <html lang="ru">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><title>ВДОХ • Комбинат №9</title
-  ><link rel="icon" href="data:," /><link
-    rel="stylesheet"
-    href="css/style.css?v=0918e"
-  />
-  <link rel="stylesheet" href="css/menu.css?v=0918e" />
-  <link rel="stylesheet" href="css/inventory.css?v=0918e" />
-  <body>
-    <div id="hud" hidden></div>
-    <div id="screen"></div>
-    <script>
-      const cdn = "https://cdn.jsdelivr.net/npm/three@0.160.0/",
-        remote = location.search.includes("cdn");
-      let map = document.createElement("script");
-      map.type = "importmap";
-      // Keep relative imports on the same release under /Breath/ and at the root.
-      const modules = {
-        "": "main",
-        core: "audio base collection foley game inventory light look target timbres",
-        data: "files items shapes",
-        entities: "bleeding cover fall loot monsters player",
-        render: "basement beasts blood loot models icons fittings flood plant repairs surfaces view water world",
-        ui: "hud instruments inventory menu scroll tape",
-        world: "floor grid stairs",
-      };
-      const versions = {};
-      for (const [dir, names] of Object.entries(modules)) {
-        for (const name of names.split(" ")) {
-          const path = "./js/" + (dir ? dir + "/" : "") + name + ".js";
-          versions[path] = path + "?v=0918e";
-        }
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Breath</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css?v=0918e" />
+<link rel="stylesheet" href="css/menu.css?v=0918e" />
+<link rel="stylesheet" href="css/inventory.css?v=0918e" />
+
+<body>
+  <div id="hud" hidden></div>
+  <div id="screen"></div>
+  <script>
+    const cdn = "https://cdn.jsdelivr.net/npm/three@0.160.0/",
+      remote = location.search.includes("cdn");
+    let map = document.createElement("script");
+    map.type = "importmap";
+    // Keep relative imports on the same release under /Breath/ and at the root.
+    const modules = {
+      "": "main",
+      core: "audio base collection foley game inventory light look target timbres",
+      data: "files items shapes",
+      entities: "bleeding cover fall loot monsters player",
+      render: "basement beasts blood loot models icons fittings flood plant repairs surfaces view water world",
+      ui: "hud instruments inventory menu scroll tape",
+      world: "floor grid stairs",
+    };
+    const versions = {};
+    for (const [dir, names] of Object.entries(modules)) {
+      for (const name of names.split(" ")) {
+        const path = "./js/" + (dir ? dir + "/" : "") + name + ".js";
+        versions[path] = path + "?v=0918e";
       }
-      map.textContent = JSON.stringify({
-        imports: {
-          ...versions,
-          ...(remote ? { "./vendor/three.module.min.js": cdn + "build/three.module.js" } : {}),
-          three: remote
-            ? cdn + "build/three.module.js"
-            : "./vendor/three.module.min.js",
-          "three/addons/": remote ? cdn + "examples/jsm/" : "./vendor/",
-        },
-      });
-      document.head.append(map);
-    </script>
-    <script type="module" src="js/main.js?v=0918e"></script>
-  </body>
+    }
+    map.textContent = JSON.stringify({
+      imports: {
+        ...versions,
+        ...(remote ? { "./vendor/three.module.min.js": cdn + "build/three.module.js" } : {}),
+        three: remote
+          ? cdn + "build/three.module.js"
+          : "./vendor/three.module.min.js",
+        "three/addons/": remote ? cdn + "examples/jsm/" : "./vendor/",
+      },
+    });
+    document.head.append(map);
+  </script>
+  <script type="module" src="js/main.js?v=0918e"></script>
+</body>
+
 </html>
