@@ -56,8 +56,9 @@ const shapes = [
   box(211, 268, 2, 6, 0.02, 0.78),
 ];
 const cassette = box(103, 66, 14, 62);
+const match = box(4, 48, 4, 0.12, 0.08, 0.63);
 export const shape = (a) =>
-  a.id === 37 && a.cassette ? cassette : shapes[a.id];
+  a.singleMatch ? match : a.id === 37 && a.cassette ? cassette : shapes[a.id];
 // The phone screen and camera lens are modelled on local +Z.
 export const facesOut = (a) => a.id === 8 || a.id === 13;
 export function surfaceY(w, a) {

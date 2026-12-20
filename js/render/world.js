@@ -73,7 +73,11 @@ export function material(c, metal = false) {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
-      outgoingLight*=mix(.007,1.,smoothstep(.47,.88,length(vViewPosition)));
+      // Keep weave and controls legible under distant ceiling lights.
+      // Compress the much stronger irradiance within centimetres of a flame.
+      float energy = dot(outgoingLight,vec3(.30,.59,.11));
+      float exposure = .007 + .34/(1.+4.*energy);
+      outgoingLight*=mix(exposure,1.,smoothstep(.58,.88,length(vViewPosition)));
       outgoingLight=outgoingLight/(1.+outgoingLight*.51);
       #include <opaque_fragment>`,
       );

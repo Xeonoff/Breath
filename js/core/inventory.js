@@ -200,13 +200,13 @@ export function stow(p, a) {
 
 export function storeItem(p, a) {
   organise(p);
-  const old = at(p, "right");
   let d = { area: "right" };
-  if (old && move(p, a, d, true)) {
-    if (a.id === 36 && !p.pack) d = { area: "pack" };
-    else if (a.id === 19 && !at(p, "mask")) d = { area: "mask" };
-    else if (lights.includes(a.id) && !at(p, "left")) d = { area: "left" };
-    else d = space(p, a);
+  if (at(p, "right")) {
+    // Pickup never swaps a held item or extinguishes a live light.
+    d = a.on && lights.includes(a.id) ? null : space(p, a);
+    if (!d && a.id === 36 && !p.pack) d = { area: "pack" };
+    if (!d && a.id === 19 && !at(p, "mask")) d = { area: "mask" };
+    if (!d && lights.includes(a.id) && !at(p, "left")) d = { area: "left" };
     if (!d) return full;
   }
   p.bag.push(a);

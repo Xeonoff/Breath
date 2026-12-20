@@ -78,7 +78,7 @@ let root,
   previousClick,
   press;
 const picture = (a, turn = false) =>
-  `<img draggable="false" class="mesh ${turn ? "turn" : ""}" alt="" src="${icon(a.id)}">`;
+  `<img draggable="false" class="mesh ${turn ? "turn" : ""}" alt="" src="${icon(a.id, a.q)}">`;
 function cell(a, content, attr = "", kind = "") {
   const i = game.p.bag.indexOf(a);
   const hint =
@@ -171,14 +171,17 @@ function detail(a) {
         : a.id >= 15 && a.id <= 26 && a.id !== 25 && !a.open
           ? "Вскрыть"
           : "Использовать";
+  if (a.id === 13) useLabel = a.q ? "Снять кадр" : "Вспышка";
+  const emptyBox = a.id === 1 && !a.q && !a.on;
+  const dropLabel = emptyBox ? "Бросить коробок" : a.id === 1 ? "Бросить спичку" : "Бросить";
   return `<div class="plate"><small>№ ${pad(a.id + 1)}</small>${picture(a)}${clearButton(a, true)}</div>
   <h2>${info.name}</h2><div class="spec">${w} × ${h}　/　${Math.round(shape(a).mass * 1000)} г${a.open ? "　/　вскрыто" : ""}</div>
-  <p>${info.hint}</p>${resource(a)}
-  <div class="item-actions">${action("use", "ПКМ", useLabel)}
+  <p>${emptyBox ? "Пустой коробок" : info.hint}</p>${resource(a)}
+  <div class="item-actions">${emptyBox ? "" : action("use", "ПКМ", useLabel)}
   ${action("take", "E", held ? "Убрать" : "В правую руку")}
   ${lights.includes(a.id) && area !== "left" ? action("left", "L", "В левую руку") : ""}
   ${grids[area] && w !== h ? action("rotate", "R", "Повернуть") : ""}
-  ${action("drop", "G", "Бросить")}</div>`;
+  ${action("drop", "G", dropLabel)}</div>`;
 }
 function folder() {
   const notes = game.archive || [],
@@ -297,6 +300,7 @@ export function drawInventory(g) {
               a.autoQuick,
               a.open,
               a.on,
+              a.q === 0,
             ]),
             p.bag.indexOf(chosen),
           ].join());

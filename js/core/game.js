@@ -1,4 +1,5 @@
 import { active } from "./inventory.js";
+import { gesture } from "./gesture.js";
 import { flight } from "../world/stairs.js";
 import { bleedStep } from "../entities/bleeding.js";
 import { shelter, doorStep } from "../entities/cover.js";
@@ -101,12 +102,13 @@ export function act(g, slow, mode = "interact") {
       } else notice(g, "Удерживайте E или F пять секунд");
       break;
     case "hide":
+      gesture(g, "reach", undefined, slow);
       shelter(g, a, slow);
       break;
     case "door":
       if (a.lock && !has(a.lock === 1 ? 27 : 28)) return notice(g, obj.name);
       if (a.lock === 1 && slow) {
-        g.action = { type: "pry", a, end: g.t + 8, still: true };
+        g.action = { type: "pry", a, begin: g.t, end: g.t + 8, still: true };
         return;
       }
       door(g, a, slow);
@@ -114,6 +116,7 @@ export function act(g, slow, mode = "interact") {
   }
 }
 export function door(g, a, slow) {
+  gesture(g, "reach", undefined, slow);
   let quiet = slow || a.oil || a.tape;
   if (a.lock === 1) emit(g, a, "tin", slow ? 25 : 70, "Взлом", "vibration");
   if (a.lock === 2) emit(g, a, "beep", 15, "Замок", "em");

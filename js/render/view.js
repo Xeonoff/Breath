@@ -133,3 +133,22 @@ export function render(p, t, opt) {
   }
   composer.render();
 }
+
+export async function prepareScene(g) {
+  // Compile with the same linear output as the composer, including culled meshes.
+  const previous = renderer.getRenderTarget();
+  let ready;
+  try {
+    renderer.setRenderTarget(composer.renderTarget1);
+    ready = renderer.compileAsync(scene, camera);
+  } finally {
+    renderer.setRenderTarget(previous);
+  }
+  await ready;
+  // Actual passes also initialise morph textures, shadow atlases and fullscreen shaders.
+  const player = { ...g.p, fear: 0, hasLight: false, radius: 1, pulse: 0 };
+  render(player, g.t, optionsForWarmup);
+  player.hasLight = true;
+  render(player, g.t, optionsForWarmup);
+}
+const optionsForWarmup = { safe: true };

@@ -1,4 +1,5 @@
-import { storeItem, move } from "./inventory.js";
+import { storeItem } from "./inventory.js";
+import { gesture } from "./gesture.js";
 import { attach } from "../world/grid.js";
 import { files } from "../data/files.js";
 import { illuminated } from "./light.js";
@@ -176,6 +177,7 @@ export function practiceAction(g, a) {
     g.until = g.t + 2.6;
   }
   if (a.kind === "power") {
+    gesture(g, "reach");
     switchLights(g);
     return;
   }
@@ -197,14 +199,21 @@ export function practiceAction(g, a) {
     index = p.bag.findIndex((x) => x.id === id);
   if (id === 36 && p.pack) return message("Рюкзак уже надет");
   const sample = p.bag[index];
-  const error = sample
-    ? move(p, sample, { area: "right" })
-    : storeItem(p, item(id));
+  const error = !sample && storeItem(p, item(id));
   if (error) return message(error);
   if (sample) {
     const { place, quick, autoQuick, returnTo } = sample;
-    p.bag[index] = { ...item(id), place, quick, autoQuick, returnTo };
+    p.bag[index] = {
+      ...item(id),
+      place,
+      quick,
+      autoQuick,
+      returnTo,
+      on: place.area === "mask",
+    };
   }
+  const taken = sample ? p.bag[index] : p.bag.at(-1);
+  gesture(g, "reach", taken.place.area === "right" ? taken : undefined);
   if (id === 11) trace(g, p, "uv", 100, 120);
   if (id === 15 || id === 16) {
     p.hp = 2;

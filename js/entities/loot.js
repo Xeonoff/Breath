@@ -10,10 +10,18 @@ import { launch, fall } from "./fall.js";
 import { shape, surfaceY } from "../data/shapes.js";
 import { illuminated } from "../core/light.js";
 import { remember } from "../core/collection.js";
-import { catalog, flashCharge, lights, lore } from "../data/items.js";
+import {
+  catalog,
+  flashCharge,
+  lights,
+  lore,
+  matchSeconds,
+} from "../data/items.js";
+import { gesture } from "../core/gesture.js";
 import { emit, trace, dt, dist, dir, clamp, pos } from "../core/base.js";
 import { notice } from "../core/game.js";
 export function take(g, a, slow) {
+  if (a.singleMatch) return;
   let p = g.p;
   if (a.id === 37) {
     g.archive ??= [];
@@ -47,14 +55,36 @@ export function take(g, a, slow) {
     delete a.spin;
     delete a.attitude;
   }
+  gesture(g, "reach", a.place?.area === "right" ? a : undefined, slow);
   g.w.items.splice(g.w.items.indexOf(a), 1);
+}
+function strike(g, a, slow) {
+  emit(g, g.p, "box", slow ? 12 : 25, "Спички");
+  a.q--;
+  trace(g, g.p, "sulfur", 60, 60, 3);
+  if (g.w.zone[g.w.index(g.p)] === 4 && Math.sin(g.tick * 87) > 0.81) {
+    notice(g, "Спичка намокла");
+    return false;
+  }
+  a.expire = g.t + matchSeconds;
+  return true;
 }
 export function toss(g, drop = false, a = active(g.p)) {
   const p = g.p;
   if (!a || !p.bag.includes(a) || g.action || p.hidden) return;
   if (packFull(p, a)) return notice(g, unload);
   let d = dir(p);
-  remove(p, a);
+  if (a.id === 1 && (a.on || a.q > 0)) {
+    if (!a.on && !strike(g, a, false)) return;
+    gesture(g, "flick", a);
+    const expire = a.expire;
+    a.on = false;
+    delete a.expire;
+    a = { id: 1, singleMatch: true, on: true, expire, q: 0 };
+  } else {
+    gesture(g, drop ? "place" : "throw", a);
+    remove(p, a);
+  }
   if ([19, 31].includes(a.id)) a.on = false;
   Object.assign(a, pos(p), {
     y: drop ? surfaceY(g.w, p) : p.eyeHeight + g.w.rise(p) - 0.23,
@@ -84,6 +114,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
   let { p, w, t } = g;
   if (
     !a ||
+    g.action ||
     (p.hidden && (!lights.includes(a.id) || p.cover?.phase !== "inside"))
   )
     return;
@@ -117,24 +148,23 @@ export function use(g, slow, force, obj, a = active(g.p)) {
     task("wind", 8);
     return;
   }
+  if (id === 13) {
+    task("photo", flashCharge);
+    noise("beep");
+    return;
+  }
   if (a.q <= 0 && !(id === 1 && a.on)) return notice(g, "Ресурс исчерпан");
   if (lights.includes(id)) {
     if (a.on && [3, 6].includes(id))
       return notice(g, "Не погасить · G бросить");
-    if (id === 1 && !a.on) {
-      noise("box", 25);
-      a.q--;
-      trace(g, p, "sulfur", 60, 60, 3);
-      if (w.zone[w.index(p)] === 4 && Math.sin(g.tick * 87) > 0.81)
-        return notice(g, "Спичка намокла");
-      a.expire = t + 12;
-    }
+    gesture(g, id === 1 ? "flick" : "press", a, slow);
+    if (id === 1 && !a.on && !strike(g, a, slow)) return;
     if (id === 2 && a.on) {
       noise("wax", slow ? 16 : 25);
       if (slow) p.hit = 0.12;
       else trace(g, p, "smoke", 40, 90);
     } else if (id === 0) noise("flint", a.on ? 3 : 10, "");
-    else noise();
+    else if (id !== 1 || a.on) noise();
     a.on = !a.on;
     g.until = 0;
     if (id === 11 && a.on) noise("beep", 9);
@@ -146,6 +176,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
     let targets = id === 7 ? [0, 6] : id === 9 ? [8] : [4, 11];
     let b = p.bag.find((x) => targets.includes(x.id));
     if (!b) return notice(g, "Нет совместимого предмета");
+    gesture(g, "place", a);
     b.q += id === 9 ? 180 : b.id === 4 ? 90 : 60;
     if (id === 7) trace(g, p, "gas", 70, 90);
     noise();
@@ -158,6 +189,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
       let x = p.x + f.x * s,
         z = p.z + f.z * s;
       if (w.block(x, z)) {
+        gesture(g, "mark", a, slow);
         w.marks.push({
           x: x - f.x * 0.07,
           z: z - f.z * 0.07,
@@ -171,11 +203,6 @@ export function use(g, slow, force, obj, a = active(g.p)) {
       }
     }
     return notice(g, "Подойдите к стене");
-  }
-  if (id === 13) {
-    task("photo", flashCharge);
-    noise("beep");
-    return;
   }
   if (id === 19 || id === 36) {
     const area = id === 19 ? "mask" : "pack";
@@ -211,6 +238,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
   if ([27, 28, 29, 30].includes(id)) {
     if (obj?.type !== "door") return notice(g, "Подойдите к двери");
     if (id < 29) return notice(g, "E / F · открыть дверь");
+    gesture(g, "mark", a, slow);
     obj.a[id === 29 ? "oil" : "tape"] = true;
     noise(info.mat, id === 30 && slow ? 62 : info.loud);
     if (id === 29) trace(g, p, "oil", 30, 120);
@@ -219,12 +247,14 @@ export function use(g, slow, force, obj, a = active(g.p)) {
     return notice(g, "Дверь заглушена");
   }
   if (id === 31) {
+    gesture(g, "press", a);
     a.on = !a.on;
     noise();
     if (a.on) w.thread.push({ ...pos(p), start: true });
     return;
   }
   if (id === 32) {
+    gesture(g, "place", a);
     w.traps.push({ ...pos(p), testAt: g.practice ? t + 3 : undefined });
     noise();
     remove(p, a);
@@ -241,6 +271,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
     return;
   }
   if (id === 35) {
+    gesture(g, "press", a);
     burst(g, p);
     remove(p, a);
     return;
@@ -346,13 +377,16 @@ export function lootStep(g) {
         a.on = true;
       }
       if (b.type === "photo") {
-        a.q--;
         g.flash = t + 0.8;
-        g.stats.shots++;
-        g.shutter = true;
+        gesture(g, "shutter", a);
         trace(g, p, "heat", 64, 45);
         emit(g, p, "click", 40, "Затвор");
-        emit(g, p, "spring", 25, "Снимок");
+        if (a.q > 0) {
+          a.q--;
+          g.stats.shots++;
+          g.shutter = true;
+          emit(g, p, "spring", 25, "Снимок");
+        }
       }
       g.action = null;
     }
@@ -379,7 +413,11 @@ export function lootStep(g) {
         continue;
       }
       if (id === 1) {
-        if (t > a.expire) a.on = false;
+        if (t >= a.expire) {
+          a.on = false;
+          if (a.singleMatch) a.spent = true;
+          continue;
+        }
       } else if ((a.q -= dt) <= 0) {
         a.on = false;
         a.q = 0;

@@ -4,9 +4,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Breath</title>
 <link rel="icon" href="data:," />
-<link rel="stylesheet" href="css/style.css?v=0918e" />
-<link rel="stylesheet" href="css/menu.css?v=0918e" />
-<link rel="stylesheet" href="css/inventory.css?v=0918e" />
+<link rel="stylesheet" href="css/style.css?v=0920b" />
+<link rel="stylesheet" href="css/menu.css?v=0920b" />
+<link rel="stylesheet" href="css/inventory.css?v=0920b" />
 
 <body>
   <div id="hud" hidden></div>
@@ -19,10 +19,10 @@
     // Keep relative imports on the same release under /Breath/ and at the root.
     const modules = {
       "": "main",
-      core: "audio base collection foley game inventory light look target timbres",
+      core: "audio base collection foley game gesture inventory light look target timbres",
       data: "files items shapes",
       entities: "bleeding cover fall loot monsters player",
-      render: "basement beasts blood loot models icons fittings flood plant repairs surfaces view water world",
+      render: "basement beasts blood hands loot models icons fittings flood plant repairs surfaces view water world",
       ui: "hud instruments inventory menu scroll tape",
       world: "floor grid stairs",
     };
@@ -30,7 +30,7 @@
     for (const [dir, names] of Object.entries(modules)) {
       for (const name of names.split(" ")) {
         const path = "./js/" + (dir ? dir + "/" : "") + name + ".js";
-        versions[path] = path + "?v=0918e";
+        versions[path] = path + "?v=0920b";
       }
     }
     map.textContent = JSON.stringify({
@@ -45,7 +45,7 @@
     });
     document.head.append(map);
   </script>
-  <script type="module" src="js/main.js?v=0918e"></script>
+  <script type="module" src="js/main.js?v=0920b"></script>
 </body>
 
 </html>

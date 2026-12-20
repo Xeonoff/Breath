@@ -831,39 +831,16 @@
   font: 1em/1.15 var(--technical);
   white-space: nowrap;
 }
-.charge .scale {
-  width: 3.85em;
-  height: 2.25em;
-  flex: none;
+.reserve {
+  flex: 1;
+  height: 3px;
+  background: #d3d5c230;
 }
-.charge .pieces {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  min-width: 0;
-}
-.pieces svg {
-  width: auto;
-  height: 1.38em;
-  min-width: 0;
-  fill: #404842;
-  stroke: none;
-}
-.pieces svg.full {
-  fill: #e2cb99;
-}
-.pieces svg ellipse {
-  fill: #71463b;
-}
-.pieces svg.full ellipse {
-  fill: #e68858;
-}
-.pieces svg:has(ellipse) path {
-  stroke: #464c44;
-  stroke-width: 2;
-}
-.pieces svg.full:has(ellipse) path {
-  stroke: #dcc7a1;
+.reserve i {
+  display: block;
+  height: 100%;
+  background: #c9c7b6;
+  transform-origin: left;
 }
 .health-page {
   grid-template-columns: minmax(0, 1fr);
@@ -1083,16 +1060,6 @@
     padding: 0.2em 0.26em;
     gap: 0.27em;
     font-size: 12px;
-  }
-  .charge .scale {
-    height: 1.95em;
-    width: 3.2em;
-  }
-  .pieces {
-    gap: 1px;
-  }
-  .pieces svg {
-    height: 1.14em;
   }
   .kit .socket small {
     font-size: 12px;

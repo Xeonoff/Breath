@@ -123,7 +123,7 @@ export function target(g) {
       else rect(a, "station", a.name, a.y, 0.36, 0.38, 0.26, 1.39);
     }
   for (const a of w.items) {
-    if (a.flight || a.spent || dist(p, a) > reach) continue;
+    if (a.flight || a.spent || a.singleMatch || dist(p, a) > reach) continue;
     placeItem(pose, w, a);
     const s = shape(a),
       pad = 0.075;

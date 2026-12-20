@@ -17,8 +17,10 @@ export const lore = [
   "Наверху есть рубка. Удерживай кнопку передатчика пять секунд и отходи. Он созовёт всех.",
 ];
 export const flashCharge = 1;
+export const matchSeconds = 12;
+// ID = row index from zero. Name | sound | loudness | initial capacity | hint.
 export const catalog = `Зажигалка|spring|45|70|Тёплый свет · Газ
-Спички|box|50|12|12 секунд огня
+Спички|box|50|12|${matchSeconds} с огня · G бросить спичку
 Свеча|wax|50|120|E / F поставить · ПКМ задуть
 Химсвет|chem|35|90|Холодный свет без тепла
 Фонарь|click|35|90|Луч 11 м · AA
@@ -30,7 +32,7 @@ export const catalog = `Зажигалка|spring|45|70|Тёплый свет ·
 Батарейка AA|ring|8|1|Зарядить фонарь
 УФ-фонарь|click|30|100|Проявляет следы
 УФ-маркер|plastic|10|12|Метка под УФ
-Полароид|spring|40|6|Заряд вспышки ${flashCharge} с
+Полароид|spring|40|6|Заряд ${flashCharge} с · Вспышка работает без плёнки
 Мел|stone|6|12|Нарисовать крест
 Бинт|film|30|1|Остановить кровь
 Антисептик|plastic|20|1|Ускорить заживление

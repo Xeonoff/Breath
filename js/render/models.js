@@ -141,6 +141,7 @@ export function model(a, parent) {
       ring(c, r, Math.min(r * 0.05, 1.8), from + ((to - from) * j) / (n - 1));
   }
   function cap(color, r, y, h) {
+    const start = body.children.length;
     tube(color, r, y, h, 0, 0, 36);
     for (let j = 0; j < 14; j++) {
       const t = (Math.PI * j) / 7;
@@ -154,6 +155,13 @@ export function model(a, parent) {
         r * 0.07,
       ).rotation.y = t;
     }
+    detachable(start);
+  }
+  function detachable(start) {
+    const pieces = body.children.slice(start);
+    const top = group(body);
+    top.add(...pieces);
+    root.userData.cap = top;
   }
   switch (id) {
     case 0: {
@@ -166,6 +174,22 @@ export function model(a, parent) {
       tube(black, 3, 78, 6, -8);
       lens(rubber, 8, 12, 65, 0, 18, 18);
       lens(tin, 3, 12, 65, 0, 20);
+      for (let j = 0; j < 14; j++) {
+        const t = (j * Math.PI) / 7;
+        slab(
+          iron,
+          12 + Math.cos(t) * 7.8,
+          65 + Math.sin(t) * 7.8,
+          0,
+          1,
+          1.6,
+          16,
+        ).rotation.z = t;
+      }
+      for (let x of [-18, 18]) {
+        slab(brass, x, 27, 11.6, 0.8, 39, 0.6);
+        lens(tin, 1.3, x, 46, 12, 0.8);
+      }
       for (let i = 0; i < 3; i++) lens(brass, 3, -23, 50 + i * 3, 0, 21);
       const lid = group(body);
       lid.position.set(-24, 54, 0);
@@ -179,13 +203,32 @@ export function model(a, parent) {
       break;
     }
     case 1:
-      slab(cream, 0, 31, 0, 43, 60, 17, 1);
-      for (let side of [-1, 1]) slab(0x6a3f2a, 21.5 * side, 31, 0, 1, 55, 14);
-      tag("СПИЧКИ", 41, 32, 31, 8.65);
-      for (let j = -3; j <= 3; j++) {
-        slab(cream, j * 5, 62, 0, 3, 8, 3);
-        egg(red, j * 5, 66, 0, 4, 6, 4);
+      if (a.singleMatch) {
+        slab(0xd5a968, 0, 20, 0, 2.2, 40, 2.2);
+        slab(0x443020, 0, 41, 0, 2.2, 5, 2.2);
+        egg(0x702915, 0, 45, 0, 4, 6, 4);
+        break;
       }
+      slab(0xb9a682, 0, 31, 0, 41, 62, 16, 1);
+      slab(cream, 0, 28, 0, 43, 56, 17, 1);
+      slab(0x513822, 0, 62, 0, 37, 1, 12);
+      for (let side of [-1, 1]) {
+        slab(0x6a3f2a, 21.5 * side, 28, 0, 1, 51, 14);
+        for (let j = 0; j < 8; j++)
+          slab(0x996c49, 22 * side, 7 + j * 6, 0, 0.4, 1, 13).rotation.x = 0.32;
+      }
+      tag("СПИЧКИ", 40, 32, 32, 8.65);
+      root.userData.matches = Array.from({ length: 12 }, (_, j) =>
+        egg(
+          red,
+          ((j % 6) - 2.5) * 5.6,
+          63,
+          (j < 6 ? -2.6 : 2.6) + 0.6 * Math.sin(j),
+          4,
+          5,
+          4,
+        ),
+      );
       break;
     case 2:
       shell(
@@ -229,8 +272,35 @@ export function model(a, parent) {
         [H - 10, 0],
       );
       tube(tint, R * 0.71, H * 0.35, H * 0.47);
+      ring(tin, R * 0.6, 1.4, 4);
+      tube(iron, R * 0.52, 1, 2);
+      for (let j = 0; j < 12; j++) {
+        const t = (j * Math.PI) / 6;
+        slab(
+          black,
+          R * 0.46 * Math.cos(t),
+          0,
+          R * 0.46 * Math.sin(t),
+          R * 0.18,
+          1.3,
+          1.5,
+        ).rotation.y = -t;
+      }
+      wire(
+        iron,
+        1.5,
+        [R * 0.61, 12, 0],
+        [R * 0.83, 12, 0],
+        [R * 0.82, 52, 0],
+        [R * 0.76, 62, 0],
+      );
       ridges(black, R * 0.72, H * 0.14, H * 0.41, 8);
       ridges(tint, R, H * 0.77, H * 0.92, 4);
+      if (id === 11) {
+        ring(0x8768b8, R * 0.97, 1.3, H * 0.755);
+        ring(0x8768b8, R * 0.68, 1.3, 10);
+        tube(rubber, R * 0.41, 0.4, 2);
+      }
       ring(iron, R * 0.91, 1.2, H);
       tube(id === 4 ? 0x9badb4 : 0x8b71b3, R * 0.82, H - 3, 3);
       tube(cream, R * 0.23, H - 1, 2);
@@ -238,17 +308,31 @@ export function model(a, parent) {
       lens(id === 4 ? red : rubber, R * 0.25, 0, H * 0.54, R * 0.68 + 3, 4);
       break;
     }
-    case 5:
-      slab(0xaca04d, 0, 70, 0, 68, 140, 51, 13);
+    case 5: {
+      slab(0xaca04d, 0, 78, 0, 68, 124, 51, 13);
       slab(rubber, 0, 16, 0, 69, 32, 52, 9);
       tube(rubber, 31, 148, 34);
       tube(tin, 27, 166, 4);
       tube(0xb7d4d8, 22, 168, 2);
-      lens(iron, 15, 0, 61, 26, 8);
-      slab(tin, 0, 83, 32, 11, 55, 6, 3).rotation.z = -0.17;
-      lens(rubber, 6, 4, 106, 38, 12);
-      tag("ДИНАМО", 54, 19, 126, 26);
+      ridges(rubber, 31, 141, 160, 4);
+      for (let x of [-21, 21]) {
+        tube(iron, 3.2, 0, 2, x);
+        slab(black, x, -1, 0, 4, 0.4, 0.7);
+        for (let y of [26, 126]) lens(iron, 2.4, x, y, 26);
+      }
+      for (let j = -2; j <= 2; j++) slab(black, 0, -0.8, 4 * j, 26, 1, 1.8);
+      lens(iron, 15, 0, 80, 26, 8);
+      const crank = group(body);
+      crank.position.y = 80;
+      slab(tin, 0, 16, 32, 12, 43, 5, 3, crank);
+      const knob = lens(rubber, 6, 0, 32, 39, 13);
+      crank.add(knob);
+      root.userData.crank = crank;
+      root.userData.knob = knob;
+      lens(brass, 5, 0, 80, 35);
+      tag("ДИНАМО", 44, 18, 49, 26);
       break;
+    }
     case 6:
       tube(red, 20, 155, 300);
       tube(black, 21, 60, 118);
@@ -285,6 +369,11 @@ export function model(a, parent) {
         lens(cream, 2.4, -13, 132, -5.6, 0.6);
         slab(rubber, 0, 120, -5.6, 70, 0.8, 0.4);
         slab(rubber, 0, 17, -5.6, 70, 0.8, 0.4);
+        for (let x of [-36, 36]) slab(tin, x, 96, 0, 2, 18, 4, 1);
+        for (let j = 0; j < 4; j++)
+          slab(iron, 0, 24 + j * 1.6, -5.7, 23 - j * 3, 0.5, 0.5);
+        ring(iron, 4.7, 0.45, 132, -25, -7.2, true);
+        lens(0x637b86, 1.1, -26, 133, -7.4, 0.4);
         slab(cream, 0, 2, 6, 11, 1, 1);
       } else {
         for (let j = -1.5; j < 2; j++) lens(green, 1.5, j * 7, 107, 13);
@@ -326,10 +415,32 @@ export function model(a, parent) {
       slab(black, 0, 57, -52, 132, 72, 2, 5);
       slab(rubber, 0, 57, -53, 128, 68, 1.5, 4);
       slab(iron, 0, 89, -54, 53, 2, 1);
-      for (let x = 33; x <= 54; x += 3)
-        slab(black, x, 54, -54, 1.4, 38, 1);
+      for (let x = 33; x <= 54; x += 3) slab(black, x, 54, -54, 1.4, 38, 1);
       lens(black, 5, -52, 112, -51);
-      lens(red, 3.3, -52, 112, -52);
+      const pilot = lens(red, 3.3, -52, 112, -52);
+      pilot.material = new T.MeshStandardMaterial({ color: red });
+      root.userData.pilot = pilot.material;
+      tube(iron, 9, 128, 3, -49, -10);
+      root.userData.trigger = tube(red, 7.5, 130, 4.5, -49, -10);
+      slab(iron, 0, 26, -54.4, 109, 1, 1);
+      slab(black, -8, 57, -54, 61, 24, 2, 2);
+      for (let x of [-60, 60])
+        for (let y of [26, 82]) {
+          lens(iron, 2, x, y, -54, 1);
+          slab(black, x, y, -54.7, 3, 0.6, 0.4).rotation.z = x * 0.01;
+        }
+      for (let j = 0; j < 3; j++)
+        slab(
+          [red, brass, green][j],
+          -27 + j * 6,
+          57,
+          -55.2,
+          4,
+          13,
+          1,
+        ).rotation.z = 0.3;
+      slab(tin, 8, 60, -55.2, 23, 1.3, 1);
+      slab(iron, 12, 55, -55.2, 15, 1, 1);
       for (let i = 0; i < 4; i++)
         slab([red, brass, green, iron][i], -53 + i * 6, 39, 30, 6, 14, 2);
       break;
@@ -388,7 +499,12 @@ export function model(a, parent) {
       if (oil) {
         tube(red, R * 0.76, neck + 10, 20);
         shell(red, [neck + 19, 10], [H, 3], [H, 0]);
-      } else cap(bottle ? 0x254469 : cream, R * 0.5, H * 0.94, H * 0.12);
+      } else {
+        ridges(c, R * 0.433, H * 0.89, H * 0.95, 4);
+        ring(cream, R * 0.45, 1.5, H * 0.872);
+        tube(black, R * 0.37, H * 0.938, 1.5);
+        cap(bottle ? 0x254469 : cream, R * 0.5, H * 0.94, H * 0.12);
+      }
       break;
     }
     case 17:
@@ -437,9 +553,11 @@ export function model(a, parent) {
       );
       tube(green, R + 0.9, 116, 180, 0, 0, 32);
       tube(rubber, R + 1, 13, 26);
-      tube(tin, R, 256, 58);
       ring(black, R, 3, 226);
+      tube(black, R * 0.66, 250, 2);
+      tube(tin, R, 256, 58);
       ring(iron, R, 2, 281);
+      detachable(body.children.length - 2);
       tag("№ 09", 34, 21, 155, R + 1);
       wire(black, 7, [38, 182, 0], [62, 169, 0], [61, 83, 0], [38, 70, 0]);
       break;

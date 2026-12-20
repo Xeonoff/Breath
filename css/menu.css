@@ -28,6 +28,33 @@ svg {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.preloading {
+  display: grid;
+  place-items: center;
+  background: #090b0b;
+  font: 14px/1.5 var(--technical, monospace);
+  color: #bfbbaa;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.preloading i {
+  display: block;
+  height: 2px;
+  margin-top: 12px;
+  background: linear-gradient(90deg, #343431 30%, #c8893c, #343431 70%) 0 0 /
+    300%;
+  animation: warming 1.4s linear infinite;
+}
+@keyframes warming {
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preloading i {
+    animation: none;
+  }
+}
 .menu {
   isolation: isolate;
   display: grid;

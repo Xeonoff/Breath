@@ -19,9 +19,10 @@ import { build, updateWorld } from "./render/world.js";
 import { drawHUD } from "./ui/hud.js";
 import { bagKey, hideInventory } from "./ui/inventory.js";
 import { active } from "./core/inventory.js";
-import { setupLights, visuals, capture } from "./render/loot.js";
+import { setupLights, preloadScene, visuals, capture } from "./render/loot.js";
 import { toss } from "./entities/loot.js";
 import { animate } from "./render/beasts.js";
+import { icon } from "./render/icons.js";
 import { menu, muteVisible } from "./ui/menu.js";
 const api = {
   begin,
@@ -56,10 +57,11 @@ async function lock() {
       await canvas.requestPointerLock({ unadjustedMovement: true });
     } catch (error) {
       if (error.name !== "NotSupportedError") throw error;
-      if (state === "play") await canvas.requestPointerLock();
+      if (state === "play" || state === "loading")
+        await canvas.requestPointerLock();
     }
   } catch {
-    if (state === "play") {
+    if (state === "play" || state === "loading") {
       g.notice = "Щёлкните по сцене для захвата мыши";
       g.until = g.t + 6;
     }
@@ -76,6 +78,51 @@ function begin(seed, load = false, practice = false) {
   g = load ? restore() : fresh(seed, practice);
 
   resume();
+}
+function startPreparation() {
+  state = "loading";
+  hud.hidden = true;
+  renderer.domElement.style.opacity = 0;
+  panel.className = "preloading";
+  panel.innerHTML = '<div role="status">Подготовка этажа<i></i></div>';
+  panel.hidden = false;
+}
+let preparing = false,
+  shadows;
+async function prepare(game) {
+  preparing = true;
+  try {
+    world = game.w;
+    shadows = options.quality > 0;
+    build(game);
+    setupLights();
+    updateWorld(game);
+    animate(game);
+    visuals(game);
+    await preloadScene(game);
+    icon(0);
+    // Replace the invisible test pose before the browser can present a frame.
+    if (game === g && panel.hidden) {
+      visuals(game);
+      render(game.p, game.t, options);
+    }
+  } catch (error) {
+    console.error("Scene preparation failed", error);
+    if (g === game) {
+      document.exitPointerLock?.();
+      api.home();
+    }
+    return;
+  } finally {
+    preparing = false;
+  }
+  if (g !== game || state !== "loading") return;
+  panel.hidden = true;
+  panel.replaceChildren();
+  look.reset();
+  state = "play";
+  last = since = performance.now();
+  if (document.hidden) pause();
 }
 function toggleBag(open) {
   cancelAction();
@@ -102,7 +149,9 @@ function resume() {
   panel.hidden = true;
   panel.replaceChildren();
   pauseSound(false);
+  // Capture the pointer on the original user gesture, before yielding for GPU work.
   lock();
+  if (world !== g.w || shadows !== options.quality > 0) startPreparation();
 }
 function finish() {
   hideInventory();
@@ -279,8 +328,12 @@ onkeyup = (e) => {
 };
 function frame(ms) {
   requestAnimationFrame(frame);
-  let elapsed = Math.min(0.25, (ms - last) * 0.001);
+  let elapsed = clamp((ms - last) * 0.001, 0, 0.25);
   last = ms;
+  if (state === "loading") {
+    if (!preparing) prepare(g);
+    return;
+  }
   if (state !== "play") return;
   if (!g.p.cover || g.p.cover.phase === "inside") look.apply(g.p);
   else look.reset();
@@ -310,9 +363,11 @@ function frame(ms) {
   }
   updateListener(g.p);
   if (world !== g.w) {
-    world = g.w;
-    build(g);
-    setupLights();
+    // Keep the landing in view while the new floor prepares its own materials.
+    state = "loading";
+    acc = 0;
+    prepare(g);
+    return;
   }
   g.p.lit = illuminated(g);
   g.p.hasLight = g.p.lit || illuminated(g, true);
@@ -321,8 +376,8 @@ function frame(ms) {
   visuals(g);
   animate(g);
   g.p.flash = g.shutter || g.won;
-  render(g.p, g.t, options);
   capture(g);
+  render(g.p, g.t, options);
   if (g.end) {
     finish();
     return;

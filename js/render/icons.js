@@ -22,9 +22,12 @@ canvas.width = canvas.height = size;
 const ctx = canvas.getContext("2d"),
   image = ctx.createImageData(size, size);
 const pixels = new Uint8Array(size * size * 4);
-export function icon(id) {
-  if (cache.has(id)) return cache.get(id);
+export function icon(id, q) {
+  const key = id === 1 && q === 0 ? "emptyBox" : id;
+  if (cache.has(key)) return cache.get(key);
   const object = model({ id }, studio);
+  if (key === "emptyBox")
+    for (const head of object.userData.matches) head.visible = false;
   object.rotation.set(0.26, -0.43, 0.04);
   if (id === 0) object.userData.lid.rotation.z = 2.33;
   const box = new T.Box3().setFromObject(object, true);
@@ -55,6 +58,6 @@ export function icon(id) {
   }
   ctx.putImageData(image, 0, 0);
   const url = canvas.toDataURL();
-  cache.set(id, url);
+  cache.set(key, url);
   return url;
 }
