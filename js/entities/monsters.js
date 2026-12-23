@@ -1,423 +1,738 @@
-import { exposed } from "./cover.js";
-import { recordEncounter } from "../core/collection.js";
+import { random, emit, trace, dt, dist, clamp, pos } from "../core/base.js";
+import { monsters } from "../data/monsters.js";
+import { publish } from "../core/stimuli.js";
+import { receive, resolve, accept } from "./perception.js";
+import { aim, local } from "./navigation.js";
 import {
-  random,
-  emit,
-  events,
-  trace,
-  dt,
-  dist,
-  clamp,
-  pos,
-  dir,
-} from "../core/base.js";
-import { item } from "../data/items.js";
-export function spawn(g, type, index) {
-  let w = g.w,
-    a = w.point(index);
-  let m = {
-    ...a,
-    type,
-    home: index,
+  initMotion,
+  stepMotion as move,
+  finishMotion,
+  sweep,
+} from "./motion.js";
+import { anchor, segment, safe } from "./space.js";
+export { sound } from "../core/stimuli.js";
+
+function roll(m) {
+  m.seed = (Math.imul(m.seed, 1664525) + 1013904223) >>> 0;
+  return m.seed / 4294967296;
+}
+function initialise(g, m) {
+  const w = g.w;
+  m.uid ??= w.monsters.indexOf(m) + 1;
+  m.seed = (g.seed || 1) + m.uid * 533 + (g.floor || 1) * 4321;
+  Object.assign(m, {
     mode: "DORMANT",
-    until: g.t + (w.top ? 0 : 6),
-    power: 0,
-    path: [],
-    voice: g.t + 1,
-    heading: 0,
+    sub: "",
+    confidence: 0,
+    pending: [],
+    memory: {},
+    lastKnownPos: null,
+    heard: -100,
+    voice: g.t + 8 + 12 * roll(m),
     next: 0,
-    heard: 0,
-    goal: index,
-    ping: g.t + 4,
+    goal: m.home,
+    path: [],
+    until: g.t + 6,
+    ping: g.t + 4 + 3 * roll(m),
+    pingEnd: 0,
+    listenAt: g.t + 6 + 4 * roll(m),
+    clips: [],
+    baseline: Object.values(w.doors)
+      .filter((d) => d.open)
+      .map((d) => d.i),
+    radius: 8 + 6 * roll(m),
+    heading: m.heading || 0,
+  });
+  if (m.type === 6) m.sub = "AMBUSH";
+  if (m.type === 9) w.choir ??= { A: 0, pending: [], scatter: 0 };
+  if (m.type === 8 && w.angry) m.grudge = true;
+  initMotion(m);
+  return m;
+}
+function deposit(w, m, item, j) {
+  const a = w.point(m.home),
+    angle = j * 2.4;
+  Object.assign(item, {
+    x: a.x + 0.39 * Math.cos(angle),
+    z: a.z + 0.36 * Math.sin(angle),
+    nest: true,
+    dropped: false,
+  });
+  delete item.y;
+  delete item.attitude;
+  delete item.spin;
+}
+export function spawn(g, type, index) {
+  const { w } = g;
+  const make = (i) => {
+    const m = { ...w.point(i), type, home: i };
+    const p = anchor(w, type, m);
+    if (p && type !== 6) Object.assign(m, p);
+    w.monsters.push(m);
+    return initialise(g, m);
   };
+  const m = make(index);
+  if (w.top) return m;
   if (type === 8) {
-    m.home = w.rooms.find((i) => w.zone[i] === 3) ?? index;
-    Object.assign(m, w.point(m.home));
-    for (let j = 0; j < 3; j++)
-      w.items.push(
-        item([13, 15, 11][j], { ...pos(m), x: m.x + j * 0.27, nest: true }),
-      );
+    m.home =
+      w.rooms.find((i) => w.zone[i] === 3 && w.free.includes(i)) ?? index;
+    Object.assign(m, anchor(w, type, w.point(m.home)) ?? pos(m), {
+      goal: m.home,
+    });
+    const loot = w.items.filter(
+      (a) =>
+        !a.y &&
+        !a.nest &&
+        ![27, 28, 37].includes(a.id) &&
+        w.free.includes(w.index(a)),
+    );
+    const n = Math.min(
+      loot.length,
+      clamp(Math.round(w.items.length * 0.2), 4, 8),
+    );
+    for (let j = 0; j < n; j++)
+      deposit(w, m, loot.splice(Math.floor(roll(m) * loot.length), 1)[0], j);
   }
-  w.monsters.push(m);
+  if (type === 9) {
+    const count = 5 + Math.floor(roll(m) * 4);
+    for (let j = 1; j < count; j++) {
+      const spot = local(
+        w,
+        m,
+        2,
+        7,
+        roll(m),
+        (i) => !w.monsters.some((a) => dist(w.point(i), a) < 0.75),
+      );
+      const b = make(w.index(spot));
+      if (dist(m, b) < 0.5)
+        Object.assign(
+          b,
+          anchor(w, 9, {
+            x: m.x + 0.65 * Math.cos(j * 2.4),
+            z: m.z + 0.65 * Math.sin(j * 2.4),
+          }) || pos(b),
+        );
+    }
+  }
   return m;
 }
 export function populateEnemies(g) {
-  let w = g.w,
-    f = g.floor,
-    r = random(g.seed + f * 7613);
-  if (w.top) return;
-  let candidates =
-    f < 3
-      ? [0, 4]
-      : [
-          0,
-          1,
-          2,
-          3,
-          4,
-          6,
-          7,
-          8,
-          ...(f >= 4 ? [9] : []),
-          ...(f >= 5 ? [5] : []),
-        ];
-  for (let j = 0; j < Math.min(5, Math.ceil(f / 2)); j++) {
-    let type = candidates.splice(Math.floor(r() * candidates.length), 1)[0];
-    let choices =
-      type === 6
-        ? Object.keys(w.doors).map(Number)
-        : w.free.filter((i) => dist(w.point(i), g.p) > 19);
-    spawn(g, type, choices[Math.floor(r() * choices.length)]);
-    g.types ??= [];
-    if (!g.types.includes(type)) g.types.push(type);
-  }
-}
-function route(w, from, to) {
-  let open = [from],
-    prev = new Map([[from, null]]),
-    cost = new Map([[from, 0]]),
-    n = w.n;
-  let score = (i) =>
-    cost.get(i) +
-    Math.abs((i % n) - (to % n)) +
-    Math.abs(Math.floor(i / n) - Math.floor(to / n));
-  while (open.length) {
-    let best = 0;
-    for (let j = 1; j < open.length; j++)
-      if (score(open[j]) < score(open[best])) best = j;
-    let i = open.splice(best, 1)[0];
-    if (i === to) {
-      let path = [];
-      while (i !== from) {
-        path.push(i);
-        i = prev.get(i);
-      }
-      return path.reverse();
-    }
-    for (let k of [i + 1, i - 1, i + n, i - n]) {
-      if (w.grid[k] !== 0 || w.doors[k]?.lock) continue;
-      let v = cost.get(i) + 1;
-      if (v < (cost.get(k) ?? Infinity)) {
-        cost.set(k, v);
-        prev.set(k, i);
-        open.push(k);
-      }
-    }
-  }
-  return [];
-}
-export function sound(w, e) {
-  let start = w.index(e),
-    power = new Map(),
-    queue = [start],
-    base = e.loud - (w.zone[start] === 5 ? 30 : w.zone[start] === 6 ? 10 : 0);
-  power.set(start, base);
-  for (let j = 0; j < queue.length; j++) {
-    let i = queue[j];
-    for (let k of [i - 1, i + 1, i - w.n, i + w.n]) {
-      if (w.grid[k] === 1 || w.grid[k] == null) continue;
-      let v =
-        power.get(i) -
-        6 -
-        (w.doors[k] ? (w.doors[k].open ? 5 : 25) : 0) -
-        (w.zone[k] === 6 ? 10 : 0);
-      if (v > 0 && v > (power.get(k) || 0)) {
-        power.set(k, v);
-        queue.push(k);
-      }
-    }
-  }
-  return power;
-}
-function sense(g, m, a, power) {
-  if (power <= 0 || m.flee > g.t) return;
-  let w = g.w,
-    i = w.index(a);
-  if (w.grid[i] !== 0) return;
-  if (power < m.power * 0.42 && m.mode === "HUNT") return;
-  m.heard = g.t;
-  m.power = clamp(m.power * 0.78 + power, 0, 150);
-  m.last = pos(a);
-  if (i !== m.goal) {
-    m.goal = i;
-    m.path = [];
-    m.next = 0;
-  }
-  let hunt = m.power >= 58;
-  if (hunt && m.mode !== "HUNT" && dist(m, g.p) < 13)
-    emit(g, m, "danger", 60, "Погоня", "sound", true);
-  m.mode = hunt ? "HUNT" : "INVESTIGATE";
-  m.until = g.t + (hunt ? 4 : 6);
-}
-export function listen(g, m, e, map) {
-  if (e.fake || m.mode === "DORMANT" || m.flee > g.t) return;
-  let w = g.w,
-    d = dist(e, m),
-    k = m.type,
-    c = e.channel;
-  if (c === "beacon") {
-    sense(g, m, e, 100);
+  const { w, floor: f } = g;
+  const r = random(g.seed + f * 7613),
+    pick = (a) => a[Math.floor(r() * a.length)];
+  const types = monsters.flatMap((c, k) => (f >= c.floor ? [k] : []));
+  const free = w.free.filter((i) => dist(w.point(i), w.point(w.start)) > 19);
+  if (w.top) {
+    // A resident patrol hears the first broadcast before reinforcements arrive.
+    const away = free.filter((i) => dist(w.point(i), w.beacon) > 12);
+    spawn(g, pick([0, 1, 2]), pick(away.length ? away : free));
     return;
   }
-  if (k === 4 && c === "vibration" && d < e.loud * 0.23)
-    sense(g, m, e, e.loud * 1.2);
-  if (k === 6 && c === "air" && d < 9) sense(g, m, e, e.loud * 1.5);
-  if (k === 5 && c === "em" && d < 4) sense(g, m, e, 30);
-  if (c !== "sound") return;
-  let v = map?.get(w.index(m)) || 0;
-  if (e.mat === "heart" && d < 2 && e.loud && k === 0) sense(g, m, e, 30);
-  if (k === 0 && v > 3) sense(g, m, e, v * 3);
-  if (k === 7 && v > 6 && e.loud > 18 && !e.mat.startsWith("v")) {
-    m.clip = e;
-    if (!m.repeat) m.repeat = g.t + 3;
-    sense(g, m, e, v * 0.74);
-  }
-  if (k === 8 && w.angry && v > 5) sense(g, m, e, v * 1.5);
-  if (k === 8 && v > 2 && e.mat === "ring") sense(g, m, e, w.angry ? 90 : 11);
-  if (k === 9) {
-    if (e.loud >= 60 && v > 5) {
-      m.flee = g.t + 10;
-      m.mode = "RETURN";
-      m.power = 0;
-      m.goal = w.free.reduce((i, j) =>
-        dist(w.point(i), e) > dist(w.point(j), e) ? i : j,
-      );
-      m.path = [];
-      m.next = 0;
-    } else if (v > 0) sense(g, m, e, v * 0.73);
-  }
-}
-export function sniff(g, m) {
-  let { w, t } = g,
-    k = m.type;
-  if (![1, 3, 5, 9].includes(k)) return;
-  let best = 0,
-    loc;
-  for (let [i, row] of Object.entries(w.fields)) {
-    let a = w.point(+i),
-      d = dist(m, a),
-      v = 0;
-    for (let [name, f] of Object.entries(row)) {
-      if (name === "uv") continue;
-      let kind = name === "heat" ? 3 : name === "em" ? 5 : 1;
-      if (kind !== k && k !== 9) continue;
-      if (kind === 1 && (w.zone[i] === 4 || w.zone[i] === 5)) continue;
-      let strength = f.value * clamp((f.end - t) / f.seconds);
-      let radius = f.range || strength * 0.135;
-      if (d <= radius) v += strength * (1 - (0.54 * d) / (radius || 1));
-    }
-    if (v > best) {
-      best = v;
-      loc = a;
-    }
-  }
-  if (best > (k === 3 ? 23 : k === 1 ? 16 : 26)) sense(g, m, loc, best * 0.68);
-}
-export function ping(g, m) {
-  let w = g.w;
-  emit(g, m, "v2", 64, "Сонар", "sound", true);
-  function cone(a) {
-    return (
-      dist(m, a) < 8 &&
-      Math.sin(m.heading) * (a.x - m.x) + Math.cos(m.heading) * (a.z - m.z) >
-        dist(m, a) * 0.36 &&
-      !w.walls(m, a)
+  for (let n = 0; n < Math.min(5, Math.ceil(f / 2)); n++) {
+    const k = types.splice(Math.floor(r() * types.length), 1)[0];
+    const habitat = { 3: 0, 5: 1, 8: 3, 9: 6 }[k];
+    const fits =
+      k === 3 || k === 4
+        ? free.filter((i) => {
+            const a = safe(w, k, w.point(i));
+            return (
+              a &&
+              [1, -1, w.n, -w.n].some(
+                (j) => w.grid[i + j] === 0 && segment(w, k, a, w.point(i + j)),
+              )
+            );
+          })
+        : free;
+    const choices = fits.filter((i) =>
+      k === 2
+        ? [1, w.n].some((d) =>
+            [-2, -1, 1, 2].every((j) => w.grid[i + d * j] === 0),
+          )
+        : w.zone[i] === habitat,
     );
+    if (k === 6) {
+      const gates = Object.values(w.doors).filter(
+        (d) => !d.lock && dist(d, w.point(w.start)) > 10,
+      );
+      const count = Math.ceil(gates.length / (2 + r()));
+      for (let j = 0; j < count; j++)
+        spawn(g, k, gates.splice(Math.floor(r() * gates.length), 1)[0].i);
+    } else
+      spawn(g, k, pick(choices.length ? choices : fits.length ? fits : free));
+    g.types ??= [];
+    if (!g.types.includes(k)) g.types.push(k);
   }
-  for (let d of Object.values(w.doors))
-    if (d.open && cone(d)) sense(g, m, d, 24);
-  if (g.p.moving && !g.p.hidden && cone(g.p)) sense(g, m, g.p, 87);
 }
+function state(m, mode, sub = "", until = 0) {
+  m.mode = mode;
+  m.sub = sub;
+  m.until = until;
+  m.pause = 0;
+  m.scan = 0;
+  m.blocked = false;
+}
+function search(g, m) {
+  state(m, "SEARCH", "", g.t + monsters[m.type].searchTime);
+  m.target = null;
+  m.path = [];
+  m.checked = false;
+}
+function home(g, m) {
+  state(m, "RETURN");
+  aim(g.w, m, g.w.point(m.home));
+}
+function lure(g, m) {
+  const { w, t } = g;
+  state(m, "INVESTIGATE", "LURE", t + 9.7);
+  const dark = (i) => !w.items.some((a) => a.on && dist(a, w.point(i)) < 4);
+  const target = local(w, m.lastKnownPos, 6, 12, roll(m), dark);
+  aim(w, m, target);
+  m.playAt = t + 4.4;
+}
+function reply(g, m) {
+  const escalated = g.floor >= 6 && m.ignored >= 2;
+  const clip = m.clips.at(-1);
+  const mat = escalated ? (roll(m) < 0.5 ? "rattle" : "alarm") : clip.mat;
+  const e = emit(g, m, mat, Math.max(45, clip.intensity), "", "sound", true);
+  e.mimic = true;
+  e.gait = clip.gait;
+  e.pitch = roll(m) < 0.5 ? 0.85 : 1.15;
+  trace(g, m, "uv", 100, 120);
+  state(m, "INVESTIGATE", "AMBUSH", g.t + 8 + 7 * roll(m));
+}
+function respond(g, m, e) {
+  const { t, w } = g,
+    k = m.type,
+    src = e.sourceKind,
+    cfg = monsters[k];
+  if (src === "beacon") {
+    m.confidence = 0.9;
+    state(m, "HUNT", "BEACON");
+    aim(w, m, m.lastKnownPos);
+    return;
+  }
+  if (k === 6) {
+    const home = w.point(m.home),
+      side = e.side || Math.sign(e.x - home.x) || 1;
+    const run = src === "passage";
+    state(m, "HUNT", run ? "SWEEP" : "STIR", t + (run ? 1.67 : cfg.loseTime));
+    m.confidence = 0.9;
+    m.side = side;
+    aim(w, m, { x: home.x + side * (run ? 4 : 2), z: home.z });
+    return;
+  }
+  if (k === 7) {
+    if (src === "lure_return") {
+      m.confidence = 0.9;
+      state(m, "HUNT");
+      aim(w, m, m.lastKnownPos);
+    } else {
+      m.clips.push(e);
+      if (m.clips.length > 6) m.clips.shift();
+      lure(g, m);
+    }
+    return;
+  }
+  if (k === 8) {
+    if (src === "theft") {
+      m.grudge = true;
+      w.angry = true;
+    }
+    if (m.grudge) {
+      m.confidence = 1;
+      state(m, "HUNT", "GRUDGE");
+    } else if (src === "jingle") {
+      if (m.cargo) return;
+      state(m, "INVESTIGATE", "STALK", t + 9);
+    } else if (!m.cargo) state(m, "INVESTIGATE", "COLLECT", t + 16);
+    if (!m.cargo || m.grudge) aim(w, m, m.lastKnownPos);
+    return;
+  }
+  if (k === 4) {
+    state(m, "HUNT", "SPRINT");
+    m.confidence = Math.max(m.confidence, 0.95);
+    aim(w, m, m.lastKnownPos);
+    return;
+  }
+  if (k === 2) {
+    if (src === "echo_motion") {
+      if (m.prevPing && e.ping - m.prevPing <= 2.1)
+        m.confidence = Math.max(m.confidence, 0.85);
+      m.prevPing = e.ping;
+      m.ping = Math.min(m.ping, e.ping - 0.4 + 2);
+    } else {
+      m.baseline.push(e.pos);
+      m.prevPing = 0;
+    }
+  }
+  const fresh = k === 1 && e.channel === "SCENT" && (e.age || 0) < 30;
+  if (k === 3 && m.sub === "GRAZE" && t < m.until) return;
+  const hunt = m.confidence >= 0.6 || m.mode === "HUNT";
+  const sub = fresh || (k === 2 && src === "echo_motion") ? "TRACK" : "";
+  if (hunt && m.mode !== "HUNT")
+    emit(g, m, "danger", 54, "Погоня", "sound", true);
+  if (m.sub === "SNIFF_CIRCLE" && !hunt && dist(m.lastKnownPos, m.circle) < 0.5)
+    return;
+  state(m, hunt ? "HUNT" : "INVESTIGATE", sub);
+  aim(w, m, m.lastKnownPos);
+}
+
 function collector(g, m) {
-  let w = g.w,
-    i = w.index(m);
-  if (w.angry) return;
+  const { w, t } = g;
+  if (m.grudge) return false;
   if (m.cargo) {
-    if (i === m.home) {
-      delete m.cargo.y;
-      delete m.cargo.attitude;
-      delete m.cargo.spin;
-      Object.assign(m.cargo, pos(m), { nest: true });
+    if (m.sub !== "NEST") {
+      state(m, "RETURN", "NEST");
+      aim(w, m, w.point(m.home));
+    }
+    if (move(g, m, monsters[8].investigate * 0.7)) {
+      m.placeAt ??= t + 0.55;
+      if (t < m.placeAt) return true;
+      m.placeAt = null;
+      deposit(w, m, m.cargo, w.items.filter((a) => a.nest).length);
       w.items.push(m.cargo);
       m.cargo = null;
-    } else m.goal = m.home;
-  } else {
-    let a = w.items.find(
-      (a) => !a.nest && !a.on && !a.flight && dist(a, m) < 7,
+      home(g, m);
+    }
+    return true;
+  }
+  if (m.sub === "STALK") {
+    if (t > m.until) home(g, m);
+    else if (dist(m, m.lastKnownPos) > 4) {
+      aim(w, m, m.lastKnownPos);
+      move(g, m, monsters[8].investigate);
+    } else if (dist(m, m.lastKnownPos) < 3) {
+      if (dist(m.target, m.lastKnownPos) < 3)
+        aim(w, m, local(w, m.lastKnownPos, 3, 5, roll(m)));
+      move(g, m, monsters[8].investigate);
+    }
+    return true;
+  }
+  if (m.sub !== "COLLECT") return false;
+  if (t > m.until) {
+    home(g, m);
+    return true;
+  }
+  if (move(g, m, monsters[8].investigate)) {
+    const a = w.items.find(
+      (a) =>
+        a.dropped &&
+        !a.spent &&
+        !a.nest &&
+        !a.singleMatch &&
+        !a.flight &&
+        dist(m, a) < 1.25,
     );
     if (a) {
-      if (dist(m, a) < 1.42) {
-        m.cargo = a;
-        w.items.splice(w.items.indexOf(a), 1);
-        m.goal = m.home;
-      } else m.goal = w.index(a);
+      m.pickAt ??= t + 0.6;
+      if (t < m.pickAt) return true;
+      m.pickAt = null;
+      w.items.splice(w.items.indexOf(a), 1);
+      m.cargo = a;
+      aim(w, m, w.point(m.home));
+    } else if (!w.items.some((a) => a.flight)) home(g, m);
+  }
+  return true;
+}
+function doorAmbush(g, m) {
+  const { w, t } = g,
+    home = w.point(m.home);
+  if (m.sub === "AMBUSH") return;
+  if (m.sub === "STIR" && t >= m.until) {
+    m.sub = "SWEEP";
+    m.until = t + 1.67;
+    emit(g, m, "inhale", 50, "Вдох ткани", "sound", true);
+    aim(w, m, { x: home.x - 2 * m.side, z: home.z });
+  }
+  if (m.sub === "SWEEP" && t >= m.until) {
+    state(m, "RETURN", "RESET");
+    aim(w, m, home);
+  }
+  sweep(g, m);
+  if (
+    m.sub === "RESET" &&
+    (dist(m, home) < 0.004 || g.t - m.motion.start > 1.75)
+  )
+    state(m, "DORMANT", "AMBUSH");
+}
+
+function chorus(g, bus) {
+  const { w, t } = g,
+    c = w.choir;
+  if (!c || w.top) return;
+  const group = w.monsters.filter((m) => m.type === 9);
+  if (!group.length) return;
+  if (c.scatter > t) return;
+  const sums = { SOUND: 0, SCENT: 0, HEAT: 0 };
+  let dominant, shock;
+  for (const e of bus.packets) {
+    if (!(e.channel in sums) || e.receiver != null || e.sourceKind === "beacon")
+      continue;
+    const d = Math.min(...group.map((m) => dist(m, e)));
+    if (d > 10) continue;
+    if (
+      e.sourceKind === "body" &&
+      !group.some((m) => dist(m, e) <= 4 && !w.walls(m, e))
+    )
+      continue;
+    if (e.kind === "impulse" && e.intensity > 80 && d <= 5) shock = e;
+    if (e.kind === "impulse") c.pulse = { e, end: t + 0.55 };
+    sums[e.channel] = Math.max(sums[e.channel], e.intensity);
+    if (!dominant || dominant.intensity < e.intensity) dominant = e;
+  }
+  if (c.pulse?.end > t) {
+    const e = c.pulse.e;
+    sums[e.channel] = Math.max(sums[e.channel], e.intensity);
+    if (!dominant || dominant.intensity < e.intensity) dominant = e;
+  }
+  c.A = clamp(
+    c.A + dt * ((sums.SOUND + sums.SCENT + sums.HEAT) * 0.0012 - 0.03),
+  );
+  if (shock || (dominant && g.tick % 15 === 0))
+    c.pending.push({
+      e: shock || dominant,
+      shock: !!shock,
+      due: t + monsters[9].reactionDelay,
+    });
+  while (c.pending.length && c.pending[0].due <= t + 1e-8) {
+    const { e, shock } = c.pending.shift();
+    if (shock) {
+      c.A = 0.2;
+      c.scatter = t + 10;
+      c.pending = [];
+      c.pulse = null;
     }
+    for (const m of group) {
+      accept(g, m, e, e.intensity);
+      if (shock) {
+        state(m, "RETURN", "SCATTER", c.scatter);
+        const a =
+          dist(m, e) < 0.1 ? m.uid * 2.4 : Math.atan2(m.z - e.z, m.x - e.x);
+        const p = { x: m.x + Math.cos(a) * 8, z: m.z + Math.sin(a) * 8 };
+        aim(
+          w,
+          m,
+          segment(w, 9, m, p)
+            ? p
+            : local(w, m, 5, 10, roll(m), (i) => dist(w.point(i), e) > 6),
+        );
+      } else if (c.A > 0.7) {
+        if (m.sub !== "MOB") m.voice = t;
+        state(m, "HUNT", "MOB");
+        m.confidence = Math.max(0.85, m.confidence);
+        aim(w, m, m.lastKnownPos);
+      }
+    }
+  }
+  for (const m of group) {
+    if (m.sub === "SCATTER" && t >= c.scatter) {
+      state(m, "RETURN", "REGROUP", t + 9);
+      aim(w, m, w.point(m.home));
+    } else if (m.sub === "MOB" && c.A <= 0.7)
+      state(m, "PATROL", "WATCH", t + 1);
   }
 }
+function orbit(g, m, center, age, sniff) {
+  const w = g.w;
+  if (m.orbitAt > g.t && m.target) return;
+  m.orbitAt = g.t + 0.4;
+  const r = sniff ? 2 : 1.5 + 0.35 * age;
+  m.spin ??= 1;
+  if (m.orbitStart !== m.until) {
+    m.orbitStart = m.until;
+    m.theta0 = Math.atan2(m.z - center.z, m.x - center.x);
+  }
+  const base = m.theta0;
+  const omega = sniff ? Math.PI / 3 : 0.8;
+  let a = base + m.spin * omega * (age + 0.9);
+  for (let j = 0; j < 8; j++) {
+    const p = { x: center.x + Math.cos(a) * r, z: center.z + Math.sin(a) * r };
+    if ((!sniff || w.zone[w.index(p)] !== 4) && segment(w, m.type, m, p)) {
+      aim(w, m, p);
+      return;
+    }
+    if (!j) {
+      m.spin *= -1;
+      m.theta0 = a - m.spin * omega * (age + 0.9);
+    }
+    a = base + m.spin * (0.68 + j * 0.52);
+  }
+  if (!m.target || dist(m, m.target) < 0.3)
+    aim(w, m, local(w, center, 1, r + 1, roll(m)));
+}
+function actions(g, m) {
+  const { t, w } = g,
+    k = m.type,
+    cfg = monsters[k];
+  if (m.sub === "BEACON") {
+    move(g, m, cfg.hunt);
+    return;
+  }
+  if (
+    k === 1 &&
+    m.evidence?.channel === "SCENT" &&
+    m.target &&
+    (m.mode === "HUNT" || m.mode === "INVESTIGATE") &&
+    (w.zone[w.index(m)] === 4 || m.path.some((i) => w.zone[i] === 4))
+  ) {
+    m.confidence = 0;
+    m.path = [];
+    m.target = null;
+    state(m, "INVESTIGATE", "SNIFF_CIRCLE", t + 6);
+    m.circle = pos(m);
+  }
+  if (k === 6) return doorAmbush(g, m);
+  if (k === 9 && !w.top) {
+    if (m.sub === "REGROUP") {
+      if (move(g, m, cfg.patrol * 0.9) || t >= m.until)
+        state(m, "PATROL", "WATCH", t + 1);
+      return;
+    }
+    if (m.retreat > t) {
+      if (m.sub !== "FLEE") {
+        state(m, "RETURN", "FLEE", m.retreat);
+        aim(w, m, local(w, m, 4, 8, roll(m)));
+      }
+      move(g, m, cfg.hunt);
+      return;
+    }
+    if (m.sub === "MOB" || m.sub === "SCATTER") {
+      move(g, m, m.sub === "MOB" ? cfg.hunt : 4.5);
+      return;
+    }
+    if (t >= m.until) {
+      const watch = m.sub === "SKITTER";
+      state(m, "PATROL", watch ? "WATCH" : "SKITTER", t + 1 + 2 * roll(m));
+      if (!watch) {
+        const a = roll(m) * Math.PI * 2,
+          d = 0.5 + 0.5 * roll(m);
+        const p = { x: m.x + d * Math.cos(a), z: m.z + d * Math.sin(a) };
+        aim(
+          w,
+          m,
+          segment(w, 9, m, p) ? p : local(w, w.point(m.home), 1, 3, roll(m)),
+        );
+      }
+    }
+    if (m.sub === "SKITTER") move(g, m, cfg.patrol);
+    return;
+  }
+  if (k === 8 && collector(g, m)) return;
+  if (k === 7) {
+    if (m.sub === "LURE") {
+      const arrived = move(g, m, cfg.patrol);
+      if ((arrived && t >= m.playAt) || t >= m.until) reply(g, m);
+      return;
+    }
+    if (m.sub === "AMBUSH") {
+      if (t >= m.until) {
+        m.ignored = (m.ignored || 0) + 1;
+        lure(g, m);
+      }
+      return;
+    }
+  }
+  if (k === 4) {
+    if (m.sub === "SPRINT" && move(g, m, cfg.hunt))
+      state(m, "INVESTIGATE", "FEEL", t + 3);
+    if (m.sub === "FEEL" && t >= m.until) state(m, "DORMANT", "", t + 20);
+    return;
+  }
+  if (m.sub === "DOCK") {
+    if (t >= m.until) {
+      state(m, "INVESTIGATE", "FEED", t + 3);
+      m.voice = t;
+    }
+    return;
+  }
+  if (m.sub === "FEED") {
+    if (t >= m.until) {
+      m.drain = m.feeding;
+      m.feeding = null;
+      m.sated = t + 20;
+      state(m, "PATROL", "SATIATED", m.sated);
+      m.confidence = 0;
+      aim(w, m, w.point(m.home));
+    }
+    return;
+  }
+  if (m.sub === "SATIATED" && t >= m.sated) state(m, "PATROL");
+  if (m.mode === "DORMANT") {
+    if (t < m.until) return;
+    state(m, "PATROL");
+    m.target = null;
+  }
+  if (m.sub === "GRAZE") {
+    if (t < m.until) return;
+    search(g, m);
+  }
+  if (m.sub === "SNIFF_CIRCLE") {
+    if (t >= m.until) {
+      search(g, m);
+      return;
+    }
+    orbit(g, m, m.circle, t - (m.until - 6), true);
+    move(g, m, 2.1);
+    return;
+  }
+  if (m.mode === "HUNT" && t - m.heard > cfg.loseTime && !m.grudge)
+    search(g, m);
+  if (m.mode === "INVESTIGATE" || m.mode === "HUNT") {
+    if (!m.target) return;
+    const arrived = move(
+      g,
+      m,
+      m.mode === "HUNT"
+        ? cfg.hunt
+        : cfg.investigate * (k === 1 && m.sub === "TRACK" ? 1.3 : 1),
+    );
+    if (
+      k === 5 &&
+      m.evidence?.device &&
+      !m.evidence.carried &&
+      w.items.some(
+        (a) =>
+          a.signalId === m.evidence.device &&
+          a.on &&
+          !a.flight &&
+          dist(m, a) < 0.9,
+      ) &&
+      !w.walls(m, m.target)
+    ) {
+      m.feeding = m.evidence.device;
+      m.motion.dockHeight = m.motion.y;
+      m.motion.dock = {
+        ...pos(m),
+        vx: m.motion.vx,
+        vz: m.motion.vz,
+        to: pos(m.lastKnownPos),
+      };
+      state(m, "INVESTIGATE", "DOCK", t + 0.4);
+      return;
+    }
+    if (!arrived) return;
+    if (m.grudge) return;
+    if (k === 2 && m.mode === "HUNT" && !m.scan) {
+      m.ping = t + dt;
+      m.scan = t + cfg.scan;
+    } else if (k === 1 && m.mode !== "HUNT") {
+      state(m, "INVESTIGATE", "SNIFF_CIRCLE", t + 6);
+      m.circle = pos(m);
+      m.target = null;
+    } else if (
+      k === 3 &&
+      (m.mode !== "HUNT" || m.evidence?.sourceKind === "heat")
+    )
+      state(m, "INVESTIGATE", "GRAZE", t + 2 + 2 * roll(m));
+    else if (!m.scan) m.scan = t + cfg.scan;
+    else if (t >= m.scan) search(g, m);
+    return;
+  }
+  if (m.mode === "RETURN") {
+    if (move(g, m, cfg.patrol * 0.9)) {
+      state(m, "PATROL");
+      m.confidence = 0;
+      m.target = null;
+    }
+    return;
+  }
+  const searching = m.mode === "SEARCH";
+  if (searching && t >= m.until) {
+    home(g, m);
+    return;
+  }
+  if (k === 0 && t >= m.listenAt) {
+    m.sub = "LISTEN";
+    m.pause = t + 3 + 2 * roll(m);
+    m.listenAt = m.pause + 6 + 4 * roll(m);
+  }
+  if (searching && !m.checked && w.hides.some((a) => dist(a, m) < 1.5)) {
+    m.pause = t + 3;
+    m.checked = true;
+    m.sub = "LISTEN";
+  }
+  if (t < m.pause) return;
+  if (m.sub === "LISTEN") m.sub = "";
+  if (searching && m.lastKnownPos) {
+    orbit(g, m, m.lastKnownPos, cfg.searchTime - (m.until - t), false);
+    move(g, m, cfg.investigate * 0.8);
+    return;
+  }
+  if (!m.target || move(g, m, cfg.patrol * (m.sated > t ? 0.45 : 1))) {
+    const center = (searching && m.lastKnownPos) || w.point(m.home);
+    aim(w, m, local(w, center, 2, searching ? 8 : m.radius, roll(m)));
+    m.pause = t + roll(m) * 0.9;
+  }
+}
+function voice(g, m) {
+  const { t, w } = g;
+  if (
+    t < m.voice ||
+    m.sub === "LISTEN" ||
+    m.sub === "SCATTER" ||
+    m.type === 2 ||
+    (m.sub === "AMBUSH" && m.type === 7)
+  )
+    return;
+  const special = {
+    GRAZE: "bubble",
+    SNIFF_CIRCLE: "sniff",
+    FEED: "arc",
+    MOB: "shriek",
+  };
+  const mat = special[m.sub] || "v" + m.type;
+  const loud =
+    m.type === 9
+      ? 13 + 55 * w.choir.A
+      : m.sub === "FEED"
+        ? 30 + 15 * (3 - m.until + t)
+        : 34;
+  emit(g, m, mat, loud, "", "sound", true);
+  m.voice =
+    t +
+    (special[m.sub]
+      ? 0.55
+      : m.type === 9
+        ? 1.4 + roll(m) * 2
+        : 8 + 12 * roll(m));
+  if (m.type !== 9 && w.choir)
+    (w.chorusSounds ??= []).push({ ...pos(m), loud, mat });
+}
 export function enemies(g) {
-  let { w, p, t, tick } = g;
-  for (let e of events) {
-    if (e.fake || !e.loud) continue;
-    let map = e.channel === "sound" ? sound(w, e) : null;
-    for (let m of w.monsters) listen(g, m, e, map);
+  const { w, t } = g;
+  for (const m of w.monsters) if (!m.pending) initialise(g, m);
+  for (const trap of w.traps)
+    if (!trap.spent && w.monsters.some((m) => dist(trap, m) < 1.12)) {
+      trap.spent = true;
+      emit(g, trap, "tin", 70, "Растяжка");
+    }
+  const bus = publish(g);
+  chorus(g, bus);
+  for (const m of w.monsters) {
+    if (!m.grudge) m.confidence = clamp(m.confidence - 0.05 * dt);
+    if (g.tick % 300 === 0)
+      for (const key in m.memory)
+        if (m.memory[key].end < t) delete m.memory[key];
+    receive(g, m, bus);
+    resolve(g, m, bus, respond);
+    if (
+      ["FEED", "DOCK"].includes(m.sub) &&
+      !w.items.some((a) => a.signalId === m.feeding && a.on)
+    ) {
+      m.feeding = null;
+      search(g, m);
+    }
+    const before = m.sub;
+    m.walking = false;
+    actions(g, m);
+    finishMotion(g, m);
+    if (
+      before !== m.sub &&
+      ["GRAZE", "SNIFF_CIRCLE", "FEED", "MOB"].includes(m.sub)
+    )
+      m.voice = t;
+    voice(g, m);
+    if (g.tick % 30 === 0) trace(g, m, "uv", 100, 120);
   }
-  let fear = 0,
-    start = performance.now();
-  for (let m of w.monsters) {
-    let k = m.type,
-      i = w.index(m);
-    if (!m.recorded && dist(m, p) <= 3 && !w.walls(m, p)) recordEncounter(g, m);
-    if (m.mode === "DORMANT") {
-      if (t < m.until) continue;
-      m.mode = "PATROL";
-    }
-    if (k === 8 && w.angry && !m.angry) {
-      m.angry = true;
-      sense(g, m, w.point(m.home), 100);
-    }
-    if (m.voice <= t) {
-      if (k !== 2) emit(g, m, "v" + k, k === 9 ? 42 : 31, "", "sound", true);
-      m.voice = t + 2 + Math.abs(Math.sin(t * 5 + k)) * 3;
-      if (k === 0) m.stop = t + 0.68;
-    }
-    if (k === 7 && m.repeat < t) {
-      const reply = emit(
-        g,
-        m,
-        m.clip.mat,
-        m.clip.loud,
-        m.clip.kind,
-        "sound",
-        true,
-      );
-      reply.gait = m.clip.gait;
-      reply.mimic = true;
-      delete m.repeat;
-    }
-    if (k === 2 && m.ping <= t) {
-      ping(g, m);
-      m.ping = t + 4 + Math.abs(Math.sin(t)) * 3;
-    }
-    if (tick % 30 === 0) {
-      trace(g, m, "uv", 100, 120);
-      sniff(g, m);
-      if (k === 8) collector(g, m);
-    }
-    m.power = Math.max(0, m.power - dt * 8);
-    if (t > m.until && ["INVESTIGATE", "HUNT"].includes(m.mode)) {
-      m.mode = "SEARCH";
-      m.until = t + 8 + Math.abs(Math.sin(t)) * 7;
-      m.power = 0;
-    }
-    if (m.mode === "SEARCH" && t > m.until) {
-      m.mode = "RETURN";
-      m.goal = m.home;
-      m.path = [];
-    }
-    if (m.mode === "RETURN" && i === m.goal && !(m.flee > t)) m.mode = "PATROL";
-    if (
-      (m.mode === "PATROL" || m.mode === "SEARCH") &&
-      i === m.goal &&
-      !m.path.length &&
-      k !== 6
-    ) {
-      let set =
-        m.mode === "SEARCH"
-          ? w.free.filter((j) => dist(w.point(j), m.last) < 6)
-          : w.junctions;
-      m.goal = set[(tick * 17 + g.seed + k) % set.length] ?? m.home;
-    }
-    if (
-      m.goal !== i &&
-      !m.path.length &&
-      t >= m.next &&
-      performance.now() - start < 2
-    ) {
-      m.path = route(w, i, m.goal);
-      m.next = t + 0.35;
-      if (!m.path.length) m.goal = i;
-    }
-    let dest = m.path.length
-      ? w.point(m.path[0])
-      : m.last &&
-          ["HUNT", "INVESTIGATE"].includes(m.mode) &&
-          w.index(m.last) === i
-        ? m.last
-        : null;
-    if (dest && !(m.stop > t)) {
-      let d = dist(m, dest);
-      if (d < 0.08) m.path.shift();
-      else {
-        let door = w.doors[m.path[0]];
-        if (door && !door.open && d < 1.27) {
-          door.side = m.x > door.x ? -1 : 1;
-          door.open = true;
-          emit(
-            g,
-            door,
-            "door",
-            door.oil || door.tape ? 6 : 50,
-            "Дверь",
-            "sound",
-            true,
-          );
-        }
-        if (door && Math.abs(door.swing || 0) < 1.1 && d < 0.68) continue;
-        let speed =
-          m.flee > t
-            ? 4
-            : m.mode === "HUNT"
-              ? [3, 3.65, 3, 1.52, 4.4, 3.8, 2.7, 2.74, 2.2, 3.25][k]
-              : m.mode === "INVESTIGATE"
-                ? 1.89
-                : 0.91;
-        m.heading = Math.atan2(dest.x - m.x, dest.z - m.z);
-        const x = m.x + Math.sin(m.heading) * speed * dt,
-          z = m.z + Math.cos(m.heading) * speed * dt;
-        if (!w.support(x, z)) {
-          m.x = x;
-          m.z = z;
-        }
-      }
-    }
-    for (let trap of w.traps)
-      if (!trap.spent && dist(trap, m) < 1.12) {
-        trap.spent = true;
-        emit(g, trap, "tin", 70, "Растяжка");
-        let s = events.at(-1);
-        for (let other of w.monsters) listen(g, other, s, sound(w, s));
-      }
-    let d = dist(m, p),
-      hunt = m.mode === "HUNT";
-    fear = Math.max(fear, clamp(1 - d / 9) * (hunt ? 1 : 0.38));
-    if (
-      d < 0.76 &&
-      !(m.flee > t) &&
-      !(p.grace > t) &&
-      exposed(p, m, t) &&
-      !w.walls(p, m) &&
-      !(k === 8 && !w.angry)
-    ) {
-      if (k === 5)
-        for (let a of p.bag)
-          if ([4, 5, 8, 11].includes(a.id)) {
-            a.q = 0;
-            a.on = false;
-          }
-      if (hunt) {
-        g.end = "death";
-        return;
-      }
-      if (m.mode === "INVESTIGATE") {
-        p.bleed = true;
-        p.hp = Math.max(1, p.hp - 1);
-        p.hit = 0.96;
-        p.grace = t + 2.1;
-        for (let j = 0; j < 8; j++)
-          w.move(p, (p.x - m.x) * 0.17, (p.z - m.z) * 0.17);
-        sense(g, m, m, 99);
-      }
-    }
-  }
-  p.fear = fear;
 }

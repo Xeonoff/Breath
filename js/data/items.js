@@ -17,20 +17,20 @@ export const lore = [
   "Наверху есть рубка. Удерживай кнопку передатчика пять секунд и отходи. Он созовёт всех.",
 ];
 export const flashCharge = 1;
-export const matchSeconds = 12;
+export const matchSeconds = 30;
 // ID = row index from zero. Name | sound | loudness | initial capacity | hint.
-export const catalog = `Зажигалка|spring|45|70|Тёплый свет · Газ
+export const catalog = `Зажигалка|spring|45|200|Тёплый свет · Газ
 Спички|box|50|12|${matchSeconds} с огня · G бросить спичку
-Свеча|wax|50|120|E / F поставить · ПКМ задуть
-Химсвет|chem|35|90|Холодный свет без тепла
-Фонарь|click|35|90|Луч 11 м · AA
-Динамо|spring|45|40|Заводка 8 секунд
-Факел|fire|65|30|Жар и дым
+Свеча|wax|50|150|E / F поставить · ПКМ задуть
+Химсвет|chem|35|300|Холодный свет без тепла
+Фонарь|click|35|300|Луч 11 м · AA
+Динамо|spring|45|100|Заводка 8 секунд
+Факел|fire|65|100|Жар и дым
 Бензин|drink|25|1|Заправить огонь
-Телефон|plastic|20|360|R запись · T повтор
+Телефон|plastic|20|800|R запись · T повтор
 Повербанк|plastic|8|1|Зарядить телефон
 Батарейка AA|ring|8|1|Зарядить фонарь
-УФ-фонарь|click|30|100|Проявляет следы
+УФ-фонарь|click|30|400|Проявляет следы
 УФ-маркер|plastic|10|12|Метка под УФ
 Полароид|spring|40|6|Заряд ${flashCharge} с · Вспышка работает без плёнки
 Мел|stone|6|12|Нарисовать крест
@@ -90,7 +90,7 @@ export function populate(g) {
   for (let j = 0; j < 30; j++)
     ids.push(
       [5, 6, 9, 11, 13, 16, 17, 18, 21, 26, 28, 33, 35, 36][
-      Math.floor(r() * 14)
+        Math.floor(r() * 14)
       ],
     );
   let special = [];
@@ -104,25 +104,30 @@ export function populate(g) {
     let when = min + Math.floor(schedule() * (roof - min));
     if (schedule() < chance && when === floor) special.push(id);
   }
-  let used = new Set();
+  const used = new Set(),
+    rooms = w.rooms.slice();
   for (let j = 0; j < 34 + special.length; j++) {
+    const id =
+      special[j] ??
+      (j < special.length + 3
+        ? 37
+        : j < special.length + 6
+          ? [20, 23, 1][j - special.length - 3]
+          : ids[Math.floor(r() * ids.length)]);
+    // Reserve the locked room for the next ordinary find instead of
+    // putting a card or crowbar behind the very lock it opens.
+    const tool = id === 27 || id === 28;
+    const slot = tool ? rooms.findIndex((i) => w.free.includes(i)) : 0;
     let i;
-    do {
-      i =
-        j < w.rooms.length
-          ? w.rooms[j]
-          : w.free[Math.floor(r() * w.free.length)];
-    } while (used.has(i) && j >= w.rooms.length);
+    if (rooms.length && slot >= 0) i = rooms.splice(slot, 1)[0];
+    else {
+      do {
+        i = w.free[Math.floor(r() * w.free.length)];
+      } while (used.has(i));
+    }
     used.add(i);
-    let b = w.point(i),
-      id =
-        special[j] ??
-        (j < special.length + 3
-          ? 37
-          : j < special.length + 6
-            ? [20, 23, 1][j - special.length - 3]
-            : ids[Math.floor(r() * ids.length)]);
-    const offset = (r() - 0.5) * 0.9;
+    const b = w.point(i),
+      offset = (r() - 0.5) * 0.9;
     w.items.push(
       item(id, {
         ...b,

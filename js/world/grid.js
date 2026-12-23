@@ -1,7 +1,44 @@
 import { organise } from "../core/inventory.js";
-import { stairways, ductHalf } from "./stairs.js";
+import { stairways, ductHalf, migrateStraightStair } from "./stairs.js";
 import { doorHits } from "../entities/cover.js";
 import { random, dist, clamp } from "../core/base.js";
+// Follow open gallery cells backwards from the stair. Exclude the entrance
+// apron from the entire run so even a cable from a side branch cannot cross it.
+function cableRoute(w, r) {
+  const { start, exit, extra, point, n, grid, doors, zone } = w;
+  const entry = point(start),
+    goal = point(exit),
+    service = extra && point(extra);
+  const toward = new Map([[exit, 0]]);
+  let origin = exit,
+    total = 0;
+  for (const [i] of toward) {
+    for (const k of [1, -1, n, -n]) {
+      const j = i + k;
+      if (
+        grid[j] !== 0 ||
+        doors[j] ||
+        toward.has(j) ||
+        (zone && zone[j] !== -1)
+      )
+        continue;
+      const p = point(j),
+        from = dist(p, entry);
+      if (from <= 6 || (service && dist(p, service) <= 4)) continue;
+      toward.set(j, i);
+      const to = Math.min(dist(p, goal), service ? dist(p, service) : Infinity);
+      if (to <= 6) continue;
+      // Weighted reservoir sampling, symmetric about the two endpoints.
+      const weight = (((from - 6) * (to - 6)) / (from + to)) ** 2;
+      total += weight;
+      if (r() * total < weight) origin = j;
+    }
+  }
+  const route = [];
+  for (let i = origin; i; i = toward.get(i)) route.push(point(i));
+  return route;
+}
+
 export function generate(seed, floor, roof) {
   let r = random(seed + floor * 98731),
     n = 24 + Math.floor(r() * 11),
@@ -12,23 +49,26 @@ export function generate(seed, floor, roof) {
     hides = [],
     marks = [],
     fields = {},
-    conduit = [],
     props = [];
   let id = (x, z) => z * n + x,
     point = (i) => ({ x: 2 * (i % n), z: 2 * Math.floor(i / n) }),
     start = id(2, n - 3),
     exit = id(n - 3, 2),
     top = floor === roof;
-  let axes = [2];
-  while (n - 3 - axes.at(-1) > 7)
-    // Reserve room for two opposite walls and at least one interior cell.
-    axes.push(Math.min(n - 7, axes.at(-1) + 4 + Math.floor(r() * 3)));
-  axes.push(n - 3);
+  function spans() {
+    const axes = [2];
+    while (n - 3 - axes.at(-1) > 7)
+      axes.push(Math.min(n - 7, axes.at(-1) + 4 + Math.floor(r() * 4)));
+    axes.push(n - 3);
+    return axes;
+  }
+  const columns = spans(),
+    rows = spans();
   let junctions = [];
   for (let z = 1; z < n - 1; z++)
     for (let x = 1; x < n - 1; x++) {
-      if (top || axes.includes(x) || axes.includes(z)) grid[id(x, z)] = 0;
-      if (axes.includes(x) && axes.includes(z)) junctions.push(id(x, z));
+      if (top || columns.includes(x) || rows.includes(z)) grid[id(x, z)] = 0;
+      if (columns.includes(x) && rows.includes(z)) junctions.push(id(x, z));
     }
   // Random spanning tree keeps at least one route independent of doors.
   let edges = [],
@@ -38,10 +78,10 @@ export function generate(seed, floor, roof) {
     return i;
   }
   for (let i of junctions) {
-    let x = axes.indexOf(i % n),
-      z = axes.indexOf(Math.floor(i / n));
-    if (x > 0) edges.push([i, id(axes[x - 1], axes[z]), 1]);
-    if (z > 0) edges.push([i, id(axes[x], axes[z - 1]), n]);
+    let x = columns.indexOf(i % n),
+      z = rows.indexOf(Math.floor(i / n));
+    if (x > 0) edges.push([i, id(columns[x - 1], rows[z]), 1]);
+    if (z > 0) edges.push([i, id(columns[x], rows[z - 1]), n]);
   }
   for (let j = edges.length - 1; j > 0; j--) {
     let k = Math.floor(r() * (j + 1));
@@ -57,42 +97,66 @@ export function generate(seed, floor, roof) {
       )
         grid[b + k] = 1;
     }
-  let rooms = [];
-  for (let j = 1; j < axes.length; j++)
-    for (let k = 1; k < axes.length; k++) {
-      let x0 = axes[k - 1] + 1,
-        x1 = axes[k] - 1,
-        z0 = axes[j - 1] + 1,
-        z1 = axes[j] - 1,
-        cx = Math.floor((x0 + x1) / 2),
-        cz = Math.floor((z0 + z1) / 2);
+  const rooms = [],
+    secured = new Set();
+  for (let j = 1; j < rows.length; j++)
+    for (let k = 1; k < columns.length; k++) {
+      let x0 = columns[k - 1] + 1,
+        x1 = columns[k] - 1,
+        z0 = rows[j - 1] + 1,
+        z1 = rows[j] - 1;
       if (top) {
         if (r() < 0.79)
           for (let x = x0; x < x1; x++)
             for (let z = z0; z < z1; z++) grid[id(x, z)] = 1;
         continue;
       }
+      // Recess a whole partition before cutting openings. Opposite
+      // recesses can form a 6 m hall. Never bridge a sealed corridor.
+      const widen = (a, b, step) => {
+        for (let i = a; i <= b; i += step) grid[i] = 0;
+      };
+      if (x1 - x0 >= 3 && r() < 0.57) {
+        const side = r() < 0.5 ? x0 - 1 : x1 + 1;
+        if (!grid[id(side, z0)] && !(side === 2 && j === rows.length - 1)) {
+          const x = side < x0 ? x0++ : x1--;
+          widen(id(x, z0), id(x, z1), n);
+        }
+      }
+      if (z1 - z0 >= 3 && r() < 0.57) {
+        const side = r() < 0.5 ? z0 - 1 : z1 + 1;
+        if (!grid[id(columns[k - 1] + 1, side)]) {
+          const z = side < z0 ? z0++ : z1--;
+          widen(id(x0, z), id(x1, z), 1);
+        }
+      }
+      const cx = Math.floor((x0 + x1) / 2),
+        cz = Math.floor((z0 + z1) / 2),
+        lock = r() < 0.24 ? 1 : r() < 0.18 ? 2 : 0;
       let type =
         rooms.length < 8 ? (rooms.length + floor) % 8 : Math.floor(r() * 8);
       for (let x = x0 + 1; x < x1; x++)
         for (let z = z0 + 1; z < z1; z++) {
           grid[id(x, z)] = 0;
           zone[id(x, z)] = type;
+          if (lock) secured.add(id(x, z));
         }
       let i = id(cx, cz);
       rooms.push(i);
-      grid[id(cx, z1)] = 0;
-      let door = id(x1, cz);
+      // A locked room has a single breach in its entire perimeter.
+      const door = id(x1, z0 + 1 + Math.floor(r() * (z1 - z0 - 1)));
       grid[door] = 0;
       doors[door] = {
         ...point(door),
         i: door,
         axis: 1,
-        lock: r() < 0.24 ? 1 : r() < 0.18 ? 2 : 0,
+        lock,
         open: false,
       };
-      if (r() < 0.45) {
-        grid[id(cx, z0)] = 2;
+      if (!lock) {
+        const access = r();
+        if (access < 0.55) grid[id(cx, z0)] = 2;
+        else if (access < 0.78) grid[id(cx, z1)] = 0;
       }
       if (x1 - x0 >= 3)
         hides.push({
@@ -103,16 +167,10 @@ export function generate(seed, floor, roof) {
       if (type === 7) marks.push({ ...point(i), uv: true, text: "ОНИ СЛЫШАТ" });
     }
   let extra = top ? 0 : id(n - 3, n - 3);
-  let toward = new Map([[exit, 0]]);
-  for (let [i] of toward)
-    for (let k of [1, -1, n, -n])
-      if (grid[i + k] === 0 && !doors[i + k] && !toward.has(i + k))
-        toward.set(i + k, -k);
-  // An old cable run links the incoming switchboard with the stairwell.
-  for (let i = start; toward.has(i); i += toward.get(i)) {
-    conduit.push(point(i));
-    if (i === exit) break;
-  }
+  const conduit = cableRoute(
+    { start, exit, extra, point, n, grid, doors, zone },
+    random(seed + floor * 31337),
+  );
   if (!top) {
     let { x, z } = point(start);
     hides.push(
@@ -130,11 +188,33 @@ export function generate(seed, floor, roof) {
   let free = [];
   for (let i = 0; i < grid.length; i++)
     if (!grid[i] && !doors[i] && i !== exit && i !== start) {
-      if (i !== start + n && (top || (i !== exit + 1 && i !== extra + 1)))
+      if (
+        !secured.has(i) &&
+        i !== start + n &&
+        (top || (i !== exit + 1 && i !== extra + 1))
+      )
         free.push(i);
       if (r() < 0.13 && grid[i - 1] === 1)
         props.push({ ...point(i), x: point(i).x - 0.76 });
     }
+  if (top) {
+    // Service cabinets back onto roof machinery, with access on the east side.
+    const candidates = free.filter(
+      (i) =>
+        grid[i - 1] === 1 &&
+        !grid[i + 1] &&
+        dist(point(i), point(exit)) > 6 &&
+        dist(point(i), point(start)) > 6,
+    );
+    for (const i of candidates.sort(
+      (a, b) => dist(point(a), point(exit)) - dist(point(b), point(exit)),
+    )) {
+      const a = point(i);
+      if (hides.some((h) => dist(h, a) < 12)) continue;
+      hides.push({ x: a.x - 0.61, z: a.z, table: hides.length === 1 });
+      if (hides.length === 3) break;
+    }
+  }
   let w = {
     n,
     grid,
@@ -220,6 +300,8 @@ export function attach(w) {
         [0, 3, 4].includes(type) ? 3.25 : 2.36,
       ]);
   }
+  // Navigation shares the same collision proxies as the player. Rebuilt on load.
+  Object.defineProperty(w, "solids", { value: solids, configurable: true });
   w.support = (x, z) => {
     for (let i = 0; i < solids.length; i++) {
       const b = solids[i];
@@ -279,6 +361,9 @@ export function save(g) {
       JSON.stringify({
         ...g,
         inv: false,
+        ai: false,
+        motionDebug: false,
+        command: null,
         photo: null,
         read: null,
         dossier: null,
@@ -295,12 +380,20 @@ export function restore() {
   if (g) {
     const w = g.w;
     if (!w.conduit) {
-      // Upgrade pre-workshop saves in place, preserving opened doors and collected loot.
-      const plan = generate(g.seed, g.floor, g.roof);
-      for (const k of ["bench", "conduit", "hides", "props"]) w[k] = plan[k];
+      // Older plans no longer reproduce from the same seed. Keep their walls.
+      w.bench = g.floor === 1 && !w.top;
+      w.hides ??= [];
+      w.props ??= [];
       delete w.signs;
     }
+    const straightStairs = w.stairs?.length && w.stairs[0].side == null;
     attach(w);
+    if (straightStairs) migrateStraightStair(g);
+    if (!w.conduit?.length || w.index(w.conduit[0]) === w.start)
+      w.conduit = cableRoute(
+        { ...w, zone: null },
+        random(g.seed + g.floor * 31337),
+      );
     const p = g.p;
     g.inv = false;
     g.photo = null;

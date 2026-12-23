@@ -1,4 +1,4 @@
-import { flight, crown, rise, ductHalf } from "../world/stairs.js";
+import { flight, turn, back, rise, ductHalf } from "../world/stairs.js";
 const tar = 0x232726,
   steel = 0x767b72,
   iron = 0x474841,
@@ -67,7 +67,7 @@ export function landings(
     const frame = group(),
       leaf = group(frame);
     frame.position.set(x, y, z);
-    frame.rotation.y = arrival ? 0 : -Math.PI / 2;
+    frame.rotation.y = arrival ? 0 : Math.PI / 2;
     for (const s of sides) {
       part(frame, tar, 0.931 * s, 1.26, 0, 0.138, 2.52, 0.184);
       part(frame, steel, 0.871 * s, 1.26, 0.084, 0.025, 2.52, 0.045);
@@ -127,84 +127,187 @@ export function landings(
       }
     }
   }
-  for (const { x, z, i } of w.stairs) {
+  for (const { x, z, i, side } of w.stairs) {
     const service = i === w.extra;
-    const edge = x + flight.shutter;
-    shutter(edge, rise, z, false);
-    block(wall, edge + 0.17, rise + 1.62, z, 0.22, 3.24, 2.1);
-    block(tar, x + 6.6, rise + 3.24, z, 7.4, 0.1, 2.2);
-    block(wall, x + 3.06, 4.87, z, 0.15, 3.25, 2.06);
-    block(deck, x + 3.21, -0.019, z, 0.42, 0.05, 1.96);
-    block(
+    const { spacing, foot, shutter: gate, tread, riser, count } = flight;
+    const half = rise / 2,
+      mid = spacing / 2,
+      length = back - 3;
+    const at = (u, y, v) => [x + u, y, z + side * v];
+    const box = (c, u, y, v, a, b, d) => block(c, ...at(u, y, v), a, b, d);
+    shutter(...at(gate, rise, spacing), false);
+
+    // Concrete shaft, intermediate deck and the two vestibules.
+    box(wall, back + 0.1, rise, mid, 0.2, rise * 2, spacing + 2.4);
+    box(tar, 3 + length / 2, rise + 3.24, mid, length, 0.1, spacing + 2);
+    box(wall, 3.06, 4.87, mid, 0.15, 3.25, spacing + 2);
+    box(wall, 3.06, 1.62, spacing, 0.15, 3.24, 2.2);
+    box(deck, (foot + 3) / 2, -0.019, 0, foot - 3, 0.05, 2);
+    box(deck, (foot + 3) / 2, rise - 0.06, spacing, foot - 3, 0.12, 2);
+    box(
       deck,
-      x + (crown + flight.shutter) / 2,
-      rise - 0.06,
-      z,
-      flight.shutter - crown + 0.01,
-      0.12,
-      2,
+      (turn + back) / 2,
+      half - 0.08,
+      mid,
+      back - turn,
+      0.16,
+      spacing + 2,
     );
+    box(iron, turn + 0.07, half - 0.2, mid, 0.14, 0.24, spacing + 2);
+    box(wall, (turn + 3) / 2, half / 2 - 0.08, mid, turn - 3, half + 0.14, 0.2);
     for (const s of sides) {
-      const side = z + s * 0.987;
-      block(wall, x + 6.6, 3.24, z + s * 1.09, 7.24, 6.48, 0.2);
-      block(iron, edge - 0.66, rise + 1.58, side, 1.38, 3.16, 0.065);
-      for (const k of [3.18, 5.75, 8.48]) {
-        block(iron, x + k, 3.24, side, 0.135, 6.48, 0.091);
-        block(steel, x + k, 3.24, side - s * 0.05, 0.056, 6.48, 0.026);
+      const wallZ = mid + s * (mid + 1);
+      box(wall, 3 + length / 2, rise, wallZ + s * 0.1, length, 2 * rise, 0.2);
+      for (const u of [3.2, foot, turn, back - 0.14]) {
+        box(iron, u, rise, wallZ, 0.135, 2 * rise, 0.091);
+        box(steel, u, rise, wallZ - s * 0.05, 0.056, 2 * rise, 0.026);
       }
-      const rail = z + s * 0.822;
-      for (const h of [0.12, 0.94]) {
-        const col = h > 0.8 ? brass : iron;
-        rod(
-          col,
-          [x + flight.foot, h, rail],
-          [x + crown, rise + h, rail],
-          0.051,
-        );
-        rod(
-          col,
-          [x + crown, rise + h, rail],
-          [edge - 0.09, rise + h, rail],
-          0.051,
-        );
-        rod(
-          col,
-          [edge - 0.09, rise + h, rail],
-          [edge - 0.09, rise + h, side],
-          0.047,
-        );
-        rod(col, [x + flight.foot, h, rail], [x + 3.12, h, rail], 0.051);
-        rod(col, [x + 3.12, h, rail], [x + 3.12, h, side], 0.047);
+      for (const u of [1.32, 2.94]) {
+        box(iron, u, 1.62, s * 0.954, 0.139, 3.24, 0.099);
+        box(steel, u - 0.068, 1.62, s * 0.94, 0.028, 3.24, 0.08);
       }
-      for (let j = 0; j <= flight.count; j += 3) {
-        const u = x + flight.foot + j * flight.tread,
-          y = j * flight.riser;
-        rod(iron, [u, y, rail], [u, y + 0.94, rail], 0.041);
-        rod(steel, [u, y + 0.8, rail], [u, y + 0.8, side], 0.033);
-        block(tar, u, y + 0.8, side - s * 0.024, 0.126, 0.112, 0.055);
-      }
-      for (const k of [1.32, 2.94]) {
-        block(iron, x + k, 1.62, z + s * 0.954, 0.139, 3.24, 0.099);
-        block(steel, x + k - 0.068, 1.62, z + s * 0.94, 0.028, 3.24, 0.08);
-      }
-    }
-    for (let j = 0; j < flight.count; j++) {
-      const u = x + flight.foot + j * flight.tread,
-        y = flight.riser * (j + 1);
-      block(iron, u + 0.145, y - 0.126, z, 0.29, 0.232, 1.99);
-      block(deck, u + 0.139, y - 0.018, z, 0.301, 0.036, 1.97);
-      block(
-        j % 6 === 0 ? brass : steel,
-        u - 0.011,
-        y - 0.026,
-        z,
-        0.032,
-        0.048,
-        1.67,
+      box(
+        iron,
+        (foot + gate) / 2,
+        rise + 1.58,
+        spacing + s * 0.984,
+        foot - gate,
+        3.16,
+        0.065,
       );
-      for (const s of sides)
-        block(tar, u + 0.073 + s * 0.035, y + 0.002, z, 0.017, 0.005, 1.53);
+      // Supply risers and split clamps at the far corners of the landing.
+      const pipeZ = wallZ - s * 0.17;
+      rod(
+        s === 1 ? rust : iron,
+        at(back - 0.142, half, pipeZ),
+        at(back - 0.142, 6.45, pipeZ),
+        0.136,
+      );
+      for (const h of [half + 0.26, half + 1.51, 5.63]) {
+        rod(
+          steel,
+          at(back - 0.142, h, pipeZ),
+          at(back - 0.142, h + 0.066, pipeZ),
+          0.172,
+        );
+        box(iron, back - 0.06, h + 0.033, pipeZ, 0.12, 0.062, 0.11);
+      }
     }
+    const number = String(g.floor + 1).padStart(2, "0");
+    block(
+      label(
+        service ? "СЛ  /  " + number : "ЭТ  /  " + number,
+        "#ede1bc",
+        service ? "#522e20" : "#244440",
+      ),
+      ...at(back - 0.022, half + 1.54, mid),
+      0.99,
+      0.39,
+      0.04,
+      -Math.PI / 2,
+    );
+    // Opposed steel runs. Local distance increases uphill on each one.
+    for (const upper of [false, true]) {
+      const dir = upper ? -1 : 1,
+        lane = upper ? spacing : 0;
+      const u = (j) => (upper ? turn - j * tread : foot + j * tread);
+      const y = (j) => (upper ? half : 0) + j * riser;
+      for (let j = 0; j < count; j++) {
+        const front = u(j),
+          top = y(j + 1);
+        box(iron, u(j + 0.5), top - 0.126, lane, tread, 0.232, 1.99);
+        box(
+          deck,
+          u(j + 0.5) - dir * 0.006,
+          top - 0.018,
+          lane,
+          tread + 0.012,
+          0.036,
+          1.97,
+        );
+        box(
+          j === 0 || j === count - 1 ? brass : steel,
+          front - dir * 0.011,
+          top - 0.026,
+          lane,
+          0.032,
+          0.048,
+          1.67,
+        );
+        for (const s of sides)
+          box(
+            tar,
+            front + dir * (0.073 + s * 0.035),
+            top + 0.002,
+            lane,
+            0.017,
+            0.005,
+            1.53,
+          );
+      }
+      for (const s of sides) {
+        const rail = lane + s * 0.828;
+        const start = upper ? gate + 0.09 : 3.12;
+        const inner = s === dir;
+        for (const h of [0.12, 0.52, 0.94]) {
+          const c = h > 0.8 ? brass : iron,
+            d = h === 0.52 ? 0.029 : 0.051;
+          rod(c, at(u(0), y(0) + h, rail), at(u(count), y(count) + h, rail), d);
+          rod(
+            c,
+            at(foot, y(upper ? count : 0) + h, rail),
+            at(start, y(upper ? count : 0) + h, rail),
+            d,
+          );
+          rod(
+            c,
+            at(start, y(upper ? count : 0) + h, rail),
+            at(start, y(upper ? count : 0) + h, lane + s * 0.984),
+            d,
+          );
+          rod(
+            c,
+            at(turn, half + h, rail),
+            at(inner ? turn + 0.1 : back - 0.18, half + h, rail),
+            d,
+          );
+        }
+        rod(
+          iron,
+          at(u(0), y(0) - 0.07, rail),
+          at(u(count), y(count) - 0.07, rail),
+          0.133,
+        );
+        for (let j = 0; j <= count; j += 3) {
+          rod(iron, at(u(j), y(j), rail), at(u(j), y(j) + 0.94, rail), 0.05);
+          box(steel, u(j), y(j) + 0.156, rail, 0.066, 0.071, 0.066);
+          box(tar, u(j), y(j) + 0.022, rail, 0.116, 0.044, 0.116);
+        }
+      }
+    }
+    for (const h of [0.12, 0.52, 0.94]) {
+      const c = h > 0.8 ? brass : iron,
+        d = h === 0.52 ? 0.029 : 0.051;
+      rod(
+        c,
+        at(turn + 0.1, half + h, 0.828),
+        at(turn + 0.1, half + h, spacing - 0.828),
+        d,
+      );
+      rod(
+        c,
+        at(back - 0.18, half + h, -0.828),
+        at(back - 0.18, half + h, spacing + 0.828),
+        d,
+      );
+    }
+    for (const v of [-0.828, mid, spacing + 0.828])
+      rod(
+        iron,
+        at(back - 0.18, half, v),
+        at(back - 0.18, half + 0.94, v),
+        0.05,
+      );
     block(iron, x + 1.35, 2.85, z, 0.176, 0.848, 2);
     block(tar, x + 1.247, 2.447, z, 0.061, 0.068, 1.9);
     const name = service

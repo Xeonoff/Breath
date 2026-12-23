@@ -130,6 +130,11 @@ export const patches = {
   alarm: ["Маяк", 443, 0.85, 2, 2],
   danger: ["Погоня", 97, 0.95, 3, 2],
   end: ["Обрыв", 311, 1.2, 1, 2],
+  sniff: ["Принюхивание", 540, 0.19, 2],
+  bubble: ["Бульканье", 122, 0.13, 3, 1],
+  arc: ["Разряд", 3450, 0.13, 3],
+  shriek: ["Визг", 2780, 0.27, 2],
+  inhale: ["Вдох ткани", 750, 0.19],
   v0: ["Щёлканье", 1760, 0.058, 4],
   v1: ["Сопение", 310, 0.57, 2],
   v2: ["Эхо", 2450, 0.72, 2, 1],
@@ -224,6 +229,20 @@ export function play(g, e) {
     low.connect(spatial).connect(master);
     dest = low;
   }
+  if (e.mimic) {
+    const shift = ctx.createBiquadFilter(),
+      delay = ctx.createDelay(),
+      send = ctx.createGain();
+    shift.type = "peaking";
+    shift.frequency.value = e.pitch > 1 ? 2400 : 840;
+    shift.gain.value = 8;
+    delay.delayTime.value = 0.135;
+    send.gain.value = 0.45;
+    shift.connect(dest);
+    shift.connect(delay).connect(send).connect(dest);
+    send.connect(verb);
+    dest = shift;
+  }
   if (foley(g, e, dest, d)) return;
   let breathing = ["in", "out"].includes(e.mat);
 
@@ -234,7 +253,7 @@ export function play(g, e) {
       filter = ctx.createBiquadFilter();
     let freq =
       f *
-      (e.fake ? 0.72 : 1) *
+      (e.pitch ?? (e.fake ? 0.72 : 1)) *
       (1 + Math.random() * 0.18) *
       (e.mat === "danger" ? 1 + i * 0.064 : 1);
     if (tone) {
@@ -340,7 +359,7 @@ function foley(g, e, dest, d) {
   let speed =
     (0.948 + Math.random() * 0.103) * (creep ? 0.87 : run ? 1.105 : 1);
   if (e.slow) speed *= 0.66;
-  if (e.mimic) speed *= 0.76;
+  if (e.mimic) speed *= e.pitch;
   let gain =
     (trim[id] ?? 1) * 0.166 * Math.pow(clamp(e.loud / 24, 0.06, 3.3), 0.71);
   if (id === "heart") {

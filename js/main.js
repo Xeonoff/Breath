@@ -1,3 +1,5 @@
+import { drawAI, clearAI } from "./ui/ai.js";
+import { devices } from "./data/monsters.js";
 import { MouseLook } from "./core/look.js";
 import { collection } from "./core/collection.js";
 import { switchLights } from "./core/collection.js";
@@ -154,6 +156,7 @@ function resume() {
   if (world !== g.w || shadows !== options.quality > 0) startPreparation();
 }
 function finish() {
+  clearAI();
   hideInventory();
   state = g.end;
   reset();
@@ -172,6 +175,7 @@ function finish() {
   menu(state, api, g);
 }
 function pause() {
+  clearAI();
   if (state !== "play") return;
   cancelAction();
   hideInventory();
@@ -287,6 +291,28 @@ onkeydown = (e) => {
   }
   e.preventDefault();
   if (e.repeat) return;
+  if (g.command) {
+    if (k === "Enter") {
+      if (g.command === "/roof" && location.search.includes("qa"))
+        level(g, g.roof);
+      if (g.command === "/ai") {
+        g.ai = !g.ai;
+        g.motionDebug = false;
+      }
+      if (g.command === "/move") {
+        g.motionDebug = !g.motionDebug;
+        g.ai = false;
+      }
+      g.command = null;
+    } else if (k === "Escape") g.command = null;
+    else if (k === "Backspace") g.command = g.command.slice(0, -1) || null;
+    else if (k.startsWith("Key")) g.command += k.slice(-1).toLowerCase();
+    return;
+  }
+  if (!g.practice && !g.inv && k === "Slash") {
+    g.command = "/";
+    return;
+  }
   if (k === "KeyM") document.querySelector("#mute").click();
   if (g.practice && k === "KeyB") {
     switchLights(g);
@@ -300,18 +326,22 @@ onkeydown = (e) => {
   )
     cancelAction();
   if (bagKey(g, k, e.shiftKey, toggleBag)) return;
+  if (
+    k === "KeyF" &&
+    (g.action?.type === "photo" ||
+      !["door", "hide", "station", "beacon"].includes(target(g)?.type)) &&
+    !(active(g.p)?.id === 2 && active(g.p).on)
+  ) {
+    for (const a of g.p.bag)
+      if (devices[a.id]) {
+        a.on = false;
+        a.record = false;
+        a.replay = 0;
+      }
+    if (g.action?.type === "photo") g.action = null;
+    return;
+  }
   key[k] = true;
-  if (!g.practice && k === "Slash" && location.search.includes("qa")) {
-    g.command = "/";
-    return;
-  }
-  if (g.command) {
-    if (k === "Enter") {
-      if (g.command === "/roof") level(g, g.roof);
-      g.command = null;
-    } else g.command += k.slice(-1).toLowerCase();
-    return;
-  }
   if (k === "KeyG") toss(g);
   if (interactKey(k)) startAction(k, "interact");
   let phone = g.p.bag.find((a) => a.id === 8 && a.on);
@@ -374,7 +404,7 @@ function frame(ms) {
   if (g.p.hasLight) g.p.darkSince = g.t;
   updateWorld(g);
   visuals(g);
-  animate(g);
+  animate(g, acc / dt);
   g.p.flash = g.shutter || g.won;
   capture(g);
   render(g.p, g.t, options);
@@ -385,6 +415,7 @@ function frame(ms) {
   renderer.domElement.style.opacity = clamp((g.t - 1.45) * 2);
 
   drawHUD(g, pending);
+  drawAI(g);
   frames++;
   if (ms - since > 2400) {
     fps = (frames * 1000) / (ms - since);

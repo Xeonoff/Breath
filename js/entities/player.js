@@ -1,3 +1,4 @@
+import { playerSpeed } from "../data/monsters.js";
 import { flight, rise } from "../world/stairs.js";
 import { floorZone } from "../world/floor.js";
 import { coverStep } from "./cover.js";
@@ -122,8 +123,12 @@ export function physiology(g) {
   if (!p.stamina) p.exhaust = true;
   if (p.stamina >= 0.3) p.exhaust = false;
   const elevation = w.rise(p),
-    climbing = elevation > 0 && elevation < rise;
-  let speed = (p.run ? 3.82 : 1.68 - 0.94 * bend) * (p.hp === 1 ? 0.68 : 1),
+    climbing = elevation > 0 && elevation < rise && elevation !== rise / 2;
+  let speed =
+      (p.run
+        ? playerSpeed.run
+        : playerSpeed.walk + (playerSpeed.crouch - playerSpeed.walk) * bend) *
+      (p.hp === 1 ? 0.68 : 1),
     step = (dt * speed) / (n || 1);
   let ox = p.x,
     oz = p.z;
@@ -178,9 +183,11 @@ export function physiology(g) {
         p.crouch ? 0.19 : p.run ? 1.65 : 0.79,
       );
     }
-    if (p.run) {
-      emit(g, p, "air", 43, "", "air");
-      if (zone !== 6) emit(g, p, "stone", 55, "", "vibration");
+    if (!p.crouch) {
+      emit(g, p, "air", p.run ? 43 : 6, "", "air").sourceKind = "passage";
+      emit(g, p, "stone", p.run ? 55 : 18, "", "vibration").sourceKind = "step";
+    }
+    if (p.run || (metal > 4 && !p.crouch)) {
       if (p.bag.length)
         emit(
           g,
@@ -241,7 +248,11 @@ export function physiology(g) {
     p.growl = 18;
     emit(g, p, "belly", 15, "Урчание");
   }
-  p.debt = clamp(p.debt + dt * (p.hold ? (mask ? 1.25 : 1) / 12 : -0.21));
+  p.debt = clamp(
+    p.debt +
+      dt *
+        (p.hold ? (mask ? 1.25 : 1) / (lowered && !p.moving ? 42 : 12) : -0.21),
+  );
   if (!key.Space && p.pressedAt != null) exhale(g);
   const manualIn = p.pressedAt != null && !p.lock;
   const age = t - (manualIn ? p.pressedAt : (p.releasedAt ?? -10));
@@ -314,15 +325,18 @@ export function physiology(g) {
   }
   p.lastPhase = phase;
   if (g.tick % 30 === 0) {
-    trace(g, p, "sweat", (mask ? 0.6 : 1) * (p.run ? 55 : 22), 120);
+    if (p.run && !mask) trace(g, p, "sweat", 55, 120);
     let prev = w.fields[w.index(p)]?.heat?.value || 0;
-    trace(
-      g,
-      p,
-      "heat",
-      w.zone[w.index(p)] === 4 ? 2 : Math.min(90, prev + (p.tea > t ? 12 : 4)),
-      45,
-    );
+    if (!p.hidden && prev < 60)
+      trace(
+        g,
+        p,
+        "heat",
+        w.zone[w.index(p)] === 4
+          ? 2
+          : Math.min(59, prev + (p.tea > t ? 1.5 : 0.25)),
+        45,
+      );
     if (p.bleed) trace(g, p, "blood", 85, 300);
   }
 }

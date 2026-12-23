@@ -274,7 +274,21 @@ export function build(g) {
   const {service}=floorPlan(w);
   let steelDeck;
   repairs(w,scene);
-  block(slab, n - 1, -0.082, n - 1, n * 2, 0.164, n * 2);
+  if(w.top && w.arrival){
+    // Leave the last stair bay open all the way through the roof slab.
+    const {x,z}=w.point(w.start+w.n);
+    block(slab,n-1,-.082,z/2-1,2*n,.164,z);
+    block(slab,n-1,-.082,z+2,2*n,.164,2);
+    block(slab,x/2-1,-.082,z,x,.164,2);
+    block(slab,n+x/2,-.082,z,2*n-x-2,.164,2);
+    for(let i=0;i<6;i++){
+      const top=-.16*i,edge=z-1+i/3;
+      block(iron,x,top-.085,edge+1/6,2,.17,1/3);
+      block(rust,x,top+.003,edge+.3,1.93,.009,.05);
+    }
+    block(iron,x,-.46,z+.983,2,1,.04);
+    for(const side of [-1,1])block(iron,x+side*.977,-.46,z,.046,1,2);
+  }else block(slab, n - 1, -0.082, n - 1, n * 2, 0.164, n * 2);
   if (!w.top) {
     // The last column is solid masonry except where the stair cores penetrate it.
     const width = n * 2 - (w.stairs.length ? 2 : 0);
@@ -282,7 +296,7 @@ export function build(g) {
   }
   for (let i = 0; i < n * n; i++) {
     const { x, z } = w.point(i);
-    if (service.has(i) || w.grid[i] === 2) {
+    if ((service.has(i) && !(w.top && i===w.start+w.n)) || w.grid[i] === 2) {
       block((steelDeck ??= decking()), x, 0.003, z, 2, 0.006, 2);
       for (let dx of [-0.84, 0.84]) {
         block(iron, x + dx, 0.009, z, 0.055, 0.012, 2);

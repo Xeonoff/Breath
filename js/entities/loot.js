@@ -42,7 +42,8 @@ export function take(g, a, slow) {
     remember(g, [a.id]);
     emit(g, p, catalog[a.id].mat, slow ? 5 : 12, "Подбор");
     g.stats.items++;
-    if (a.nest) g.w.angry = true;
+    if (a.nest) emit(g, a, "ring", 48, "Гнездо").sourceKind = "theft";
+    delete a.dropped;
     delete a.x;
     delete a.z;
     delete a.y;
@@ -87,6 +88,7 @@ export function toss(g, drop = false, a = active(g.p)) {
   }
   if ([19, 31].includes(a.id)) a.on = false;
   Object.assign(a, pos(p), {
+    dropped: true,
     y: drop ? surfaceY(g.w, p) : p.eyeHeight + g.w.rise(p) - 0.23,
   });
   if (drop) {
@@ -104,6 +106,7 @@ export function toss(g, drop = false, a = active(g.p)) {
     emit(g, p, "air", 10, "Бросок");
   }
   g.w.items.push(a);
+  if (drop) emit(g, a, "cloth", 6, "").sourceKind = "drop";
 }
 function burst(g, a) {
   emit(g, a, "chem", 95, "Хлопушка");
@@ -163,7 +166,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
       noise("wax", slow ? 16 : 25);
       if (slow) p.hit = 0.12;
       else trace(g, p, "smoke", 40, 90);
-    } else if (id === 0) noise("flint", a.on ? 3 : 10, "");
+    } else if (id === 0) noise("flint", a.on ? 3 : 45, "");
     else if (id !== 1 || a.on) noise();
     a.on = !a.on;
     g.until = 0;
@@ -272,7 +275,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
   }
   if (id === 35) {
     gesture(g, "press", a);
-    burst(g, p);
+    burst(g, { ...pos(p) });
     remove(p, a);
     return;
   }
@@ -280,6 +283,7 @@ export function use(g, slow, force, obj, a = active(g.p)) {
 function finish(g, a) {
   let p = g.p,
     t = g.t;
+  if (a.id >= 22 && a.id <= 25) p.foodUntil = t + 60;
   switch (a.id) {
     case 15:
       p.bleed = false;
@@ -339,7 +343,6 @@ export function lootStep(g) {
       b.next = t + (b.type === "eat" ? 1.18 : 0.58);
       if (b.type === "photo") {
         emit(g, p, "beep", 40, "Конденсатор");
-        trace(g, p, "em", 40, 3, 6);
       }
       if (b.type === "wind") emit(g, p, "spring", 45, "Динамо");
       if (b.type === "open" && id === 22)
@@ -359,7 +362,7 @@ export function lootStep(g) {
             p,
             "food",
             id === 22 ? 90 : id === 23 ? 30 : 22,
-            180,
+            60,
             id === 22 ? 5 : 1,
           );
       }
@@ -368,7 +371,7 @@ export function lootStep(g) {
     if (t + 1e-8 >= b.end) {
       if (b.type === "open") {
         a.open = true;
-        if (id === 22) trace(g, p, "food", 90, 180, 5);
+        if (id === 22) trace(g, p, "food", 90, 60, 5);
         notice(g, "Вскрыто");
       }
       if (b.type === "eat") finish(g, a);
@@ -435,9 +438,6 @@ export function lootStep(g) {
         trace(g, o, "smoke", 80, 90);
         emit(g, o, "fire", 60, "Факел");
       }
-      if (id === 8 && tick % 120 === 0) trace(g, o, "em", 90, 3, 9);
-      if ([4, 5, 11].includes(id))
-        trace(g, o, "em", id === 4 ? 68 : 35, 3, id === 4 ? 7 : 4);
       if (id === 33) {
         emit(g, o, "spring", 45, "Игрушка");
         emit(g, o, "spring", 45, "", "vibration");
@@ -448,7 +448,6 @@ export function lootStep(g) {
       let zone = w.zone[i],
         at = w.point(i);
       if (zone === 0) trace(g, at, "heat", 42, 45, 4);
-      if (zone === 1) trace(g, at, "em", 38, 3, 5);
     }
     if (w.zone[w.index(p)] === 5)
       emit(g, p, "v3", 30, "Машинный зал", "sound", true);
@@ -467,14 +466,24 @@ function integrateThrow(g, a) {
     impact = fall(g.w, a);
   if (!a.flight && id === 33) a.on = true;
   if (impact < 0.8 || g.t < (f.nextSound || 0)) return;
+  const rebound = f.nextSound != null;
   f.nextSound = g.t + 0.065;
   const soft = shape(a).bounce < 0.1;
   const loud = Math.round(
-    (id === 16 ? 75 : id === 34 ? 60 : a.metal ? 68 : soft ? 24 : 43) *
+    (id === 16 ? 75 : id === 34 ? 98 : a.metal ? 68 : soft ? 24 : 43) *
       clamp((impact / 5) * (shape(a).mass / 0.17) ** 0.16, 0.12, 1.18),
   );
-  emit(g, a, id === 16 ? "glass" : catalog[id].mat, loud, "Удар");
-  emit(g, a, "stone", loud, "", "vibration");
+  const hit = emit(
+    g,
+    a,
+    id === 16 ? "glass" : catalog[id].mat,
+    Math.min(100, loud),
+    "Удар",
+  );
+  // Keep the quieter impacts audible without counting each as a new lure.
+  hit.sourceKind = rebound ? "rebound" : "throw";
+  emit(g, a, "stone", Math.min(75, loud), "", "vibration").sourceKind =
+    hit.sourceKind;
   if (id === 35 && !a.spent) {
     delete a.flight;
     burst(g, a);

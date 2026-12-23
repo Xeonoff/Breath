@@ -1,4 +1,5 @@
 import { key, clamp, dt, emit, dist } from "../core/base.js";
+import { gait } from "../data/monsters.js";
 const smooth = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const facing = -Math.PI / 2;
@@ -77,27 +78,28 @@ export function coverStep(g) {
     } else c.phase = "inside";
   }
 }
-export function exposed(p, m, t) {
-  if (p.cover?.phase !== "inside") return true;
-  return (
-    m.mode === "HUNT" && m.last && m.heard > t - 1.25 && dist(m.last, p) < 0.85
-  );
-}
 export function doorStep(g) {
   for (const door of Object.values(g.w.doors)) {
     const target = door.open ? (door.side || 1) * 1.54 : 0;
     const old = door.swing ?? 0;
     if (old === target) continue;
-    const delta = (door.slow ? 1.45 : 3.8) * dt;
+    const delta = (door.agentSwing ? 1.54 / 0.8 : door.slow ? 1.45 : 3.8) * dt;
     const next =
       Math.abs(target - old) < delta
         ? target
         : old + Math.sign(target - old) * delta;
-    const hits = (p) =>
-      doorHits(door, p.x, p.z, next, 0.285) &&
-      !doorHits(door, p.x, p.z, old, 0.285);
-    if (hits(g.p) || g.w.monsters.some(hits)) continue;
+    const hits = (p, pad = 0.285) =>
+      doorHits(door, p.x, p.z, next, pad) &&
+      !doorHits(door, p.x, p.z, old, pad - 0.001);
+    if (
+      hits(g.p) ||
+      g.w.monsters.some(
+        (m) => ![4, 6].includes(m.type) && hits(m, gait[m.type].radius + 0.04),
+      )
+    )
+      continue;
     door.swing = next;
+    if (next === target) door.agentSwing = false;
   }
 }
 export function doorHits(

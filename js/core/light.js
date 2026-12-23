@@ -65,6 +65,7 @@ export function illuminated(g, inView = false) {
   return w.monsters.some(
     (m) =>
       m.type === 5 &&
+      m.sub === "FEED" &&
       (dist(m, p) < 3 || (inView && facing(m))) &&
       !w.walls(m, p),
   );

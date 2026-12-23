@@ -36,6 +36,12 @@ export function emit(
   fake = false,
 ) {
   const event = { ...pos(a), mat, loud, kind, channel, fake, time: g.t };
+  if (a === g.p)
+    Object.assign(event, {
+      carried: true,
+      crouched: a.crouch,
+      cover: a.cover?.phase === "inside",
+    });
   events.push(event);
   return event;
 }
@@ -60,5 +66,8 @@ export function trace(g, a, k, value, seconds, range = 0) {
   )
     return;
   let row = (w.fields[i] ??= {});
-  row[k] = { value, end: g.t + seconds, seconds, range };
+  const old = row[k];
+  const crossed =
+    old && (old.crossed > g.t ? old.crossed : g.t - old.born > 3 ? g.t + 4 : 0);
+  row[k] = { value, end: g.t + seconds, seconds, range, born: g.t, crossed };
 }

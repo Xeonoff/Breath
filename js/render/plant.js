@@ -73,6 +73,16 @@ export function plant(g, block, rod, label) {
       block(iron, x + 0.44, 1.74, z, 0.094, 3.48, 0.094);
       block(steel, x + 0.44, 0.07, z, 0.226, 0.14, 0.226);
       block(iron, x + 0.206, 3.46, z, 0.533, 0.052, 0.086);
+    } else if (j === 0) {
+      // A paired feed through the slab anchors the supply end of the run.
+      block(teal, x, 3.19, z, 0.42, 0.17, 0.34);
+      block(iron, x, 3.098, z, 0.45, 0.027, 0.36);
+      for (const s of [-1, 1]) {
+        const u = x + s * 0.064;
+        rod(s < 0 ? 0xe09735 : pitch, [u, 2.71, z], [u, 3.12, z], 0.066);
+        for (const h of [2.71, 3.015])
+          rod(steel, [u, h, z], [u, h + 0.07, z], 0.092);
+      }
     } else {
       block(iron, x, 2.977, z, 0.038, 0.62, 0.038);
       block(steel, x, 3.25, z, 0.167, 0.063, 0.133);

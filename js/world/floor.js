@@ -79,7 +79,12 @@ function shapePatch(p) {
       displacement +
       (r() - 0.5) * 0.038;
     // Keep vertices on ordered rays, even on a long and narrow corridor.
-    const scale = radius + offset / Math.hypot(u * a, v * b);
+    // Broad steel patches can span a widened gallery. Keep the centre
+    // of each covered cell inside the rim even at the four corners.
+    const core = wood
+      ? 0
+      : Math.min((w - 0.85) / Math.abs(u * a), (d - 0.85) / Math.abs(v * b));
+    const scale = Math.max(core, radius + offset / Math.hypot(u * a, v * b));
     p.rim.push([p.x + u * a * scale, p.z + v * b * scale]);
   }
   if (!wood) return;

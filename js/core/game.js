@@ -1,22 +1,18 @@
+import { contacts } from "./contact.js";
 import { active } from "./inventory.js";
 import { gesture } from "./gesture.js";
 import { flight } from "../world/stairs.js";
 import { bleedStep } from "../entities/bleeding.js";
 import { shelter, doorStep } from "../entities/cover.js";
 import { prepareRoom, basement, practiceAction } from "./collection.js";
-import { key, reset, dt, random, events, emit, dist, clamp } from "./base.js";
+import { dt, random, events, emit, dist, clamp } from "./base.js";
 import { player, physiology } from "../entities/player.js";
-import { generate, save, restore } from "../world/grid.js";
+import { generate, save } from "../world/grid.js";
 import { target } from "./target.js";
 export { target };
 import { populate } from "../data/items.js";
 import { take, use, lootStep } from "../entities/loot.js";
-import {
-  populateEnemies,
-  enemies,
-  spawn,
-  listen,
-} from "../entities/monsters.js";
+import { populateEnemies, enemies, spawn } from "../entities/monsters.js";
 export function fresh(seed, practice = false) {
   let g = {
     seed,
@@ -32,7 +28,11 @@ export function fresh(seed, practice = false) {
   return g;
 }
 export function level(g, floor, crossing) {
-  for (let a of g.p.bag) if (a.id === 31) a.on = false;
+  events.length = 0;
+  for (let a of g.p.bag) {
+    if (a.id === 31) a.on = false;
+    delete a.signalId;
+  }
   g.read = null;
   g.floor = floor;
   g.w = g.practice ? basement() : generate(g.seed, floor, g.roof);
@@ -55,8 +55,8 @@ export function level(g, floor, crossing) {
     const { offset, over, yaw, pitch, vx, vz } = crossing;
     const p = g.p;
     p.x += offset;
-    p.z += flight.entry + flight.shutter - flight.transfer - over;
-    Object.assign(p, { yaw: yaw + Math.PI / 2, pitch, vx: vz, vz: -vx });
+    p.z += flight.entry + flight.transfer - flight.shutter - over;
+    Object.assign(p, { yaw: yaw - Math.PI / 2, pitch, vx: -vz, vz: vx });
     g.w.arrival = { open: 0 };
     g.w.zone[g.w.start + g.w.n] = 0;
     emit(g, p, "door", 32, "Затвор");
@@ -137,9 +137,16 @@ export function door(g, a, slow) {
           : 50,
     "Дверь",
   ).slow = !!slow;
-  if (!quiet) emit(g, a, "air", 60, "", "air");
+  if (!a.oil && !a.tape) {
+    const air = emit(g, a, "air", slow ? 8 : 60, "", "air");
+    air.sourceKind = "door";
+    air.side = g.p.x > a.x ? 1 : -1;
+  }
+  if (a.open && !quiet)
+    emit(g, a, "metal", 50, "", "vibration").sourceKind = "door";
   a.lock = 0;
   if (!a.open && !a.swing) a.side = g.p.x > a.x ? -1 : 1;
+  a.agentSwing = false;
   a.slow = !!slow;
   a.open = !a.open;
 }
@@ -153,16 +160,21 @@ export function step(g) {
     w.arrival.open = clamp(w.arrival.open + dt / 0.64);
   physiology(g);
   for (const a of w.stairs) {
-    const over = p.x - a.x - flight.transfer;
-    if (over >= 0 && Math.abs(p.z - a.z) < 1 && !g.end) {
+    const over = a.x + flight.transfer - p.x,
+      offset = a.z + a.side * flight.spacing - p.z;
+    if (
+      over >= 0 &&
+      p.x >= a.x + flight.shutter &&
+      Math.abs(offset) < 1 &&
+      !g.end
+    ) {
       const { yaw, pitch, vx, vz } = p;
-      level(g, g.floor + 1, { offset: p.z - a.z, over, yaw, pitch, vx, vz });
+      level(g, g.floor + 1, { offset, over, yaw, pitch, vx, vz });
       return;
     }
   }
   lootStep(g);
-  if (!g.practice) enemies(g);
-  else
+  if (g.practice)
     for (let trap of g.w.traps)
       if (!trap.spent && trap.testAt <= g.t) {
         trap.spent = true;
@@ -178,15 +190,17 @@ export function step(g) {
       let w = g.w;
       g.broadcast += 3;
       if (g.arrivals < 3 + (g.seed % 2)) {
-        let list = g.types?.length ? g.types : [0, 1, 4];
-        let m = spawn(g, list[g.arrivals % list.length], w.start);
-        Object.assign(m, w.point(w.start));
-        m.mode = "PATROL";
+        let list = g.types?.filter((k) => ![6, 9].includes(k));
+        if (!list?.length) list = [0, 1, 4];
+        const m = spawn(g, list[g.arrivals % list.length], w.start + w.n);
+        m.home = w.start;
+        m.motion.entry = w.point(w.start).z + 1;
+        if (w.arrival) m.z += m.type === 4 ? 0.06 : m.type === 3 ? 0.16 : 0.36;
+        m.heading = Math.PI;
+        m.motion.y = w.rise(m) + (m.type === 5 ? 1.4 : 0);
         g.arrivals++;
       }
-      emit(g, w.beacon, "alarm", 100, "Сигнал");
-      let e = { ...events.at(-1), channel: "beacon" };
-      for (let m of w.monsters) listen(g, m, e);
+      emit(g, w.beacon, "alarm", 100, "Сигнал").sourceKind = "beacon";
     }
     if (g.t >= g.signal) {
       g.won = true;
@@ -201,6 +215,10 @@ export function step(g) {
   if (g.tick % 1200 === 660) {
     let a = g.w.point(g.w.free[(g.seed + g.tick) % g.w.free.length]);
     emit(g, a, "stone", 49, "Дальний стук", "sound", true);
+  }
+  if (!g.practice && !g.end) {
+    enemies(g);
+    contacts(g);
   }
   if (g.tick % 300 === 0) save(g);
 }
